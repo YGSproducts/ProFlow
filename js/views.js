@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225170549';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225170804';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,6 +18,8 @@ const topBar = (title, sub, back, action) => html`
     <a class="icon" href="${back}" aria-label="חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
     <div class="grow"><h1>${title}</h1>${sub && html`<p>${sub}</p>`}</div>${action}
   </header>`;
+
+const trash = (action, label) => html`<button class="icon" data-do="${action}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>`;
 
 const field = (label, name, value = '', attrs = html``) => html`
   <label class="field">${label}<input name="${name}" value="${value ?? ''}" ${attrs}></label>`;
@@ -78,7 +80,7 @@ export function cards({ list, done, query }) {
 }
 
 export const projectForm = (p) => html`
-  ${topBar(p ? 'עריכת פרויקט' : 'פרויקט חדש', p?.name, p ? `#/p/${p.id}` : '#/', p && html`<button class="icon" data-do="delete-project" aria-label="מחיקת הפרויקט"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>`)}
+  ${topBar(p ? 'עריכת פרויקט' : 'פרויקט חדש', p?.name, p ? `#/p/${p.id}` : '#/', p && trash('delete-project', 'מחיקת הפרויקט'))}
   <form data-form="project" class="form" novalidate>
     ${field('שם הפרויקט (חובה)', 'name', p?.name, html`maxlength="120" required placeholder="למשל: שיפוץ דירה, חיפה"`)}
     ${field('שם הלקוח', 'client_name', p?.client_name, html`maxlength="120"`)}
@@ -184,7 +186,7 @@ function additionsTab(p, items) {
 export function entryForm({ p, kind, row, people, date, back }) {
   const isAddition = kind === 'addition';
   return html`
-    ${topBar(row ? 'עריכת רישום' : 'רישום חדש', p.name, back)}
+    ${topBar(row ? 'עריכת רישום' : 'רישום חדש', p.name, back, row && trash('delete-entry', 'מחיקת הרישום'))}
     <form data-form="entry" class="form" novalidate>
       ${row ? html`<p class="kind">${KINDS[kind].label}</p>` : html`<div class="kinds" role="group" aria-label="סוג הרישום">
         ${Object.entries(KINDS).map(([key, k]) => html`<a href="#/p/${p.id}/entry/${key}" data-replace ${key === kind && html`aria-current="true"`}>${k.label}</a>`)}</div>`}
@@ -199,7 +201,6 @@ export function entryForm({ p, kind, row, people, date, back }) {
       ${!isAddition && field('הערה (לא חובה)', 'note', row?.note)}
       ${alertLine}
       ${row?.approved_at && html`<button type="button" class="line" data-do="unapprove">ביטול אישור הלקוח</button>`}
-      ${row && html`<button type="button" class="danger" data-do="delete-entry">מחיקת הרישום</button>`}
       <div class="foot"><button class="main">שמירה</button></div>
     </form>`;
 }

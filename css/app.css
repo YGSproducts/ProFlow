@@ -87,8 +87,8 @@ input.amount { height: 64px; font-size: 30px; font-weight: 700; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips button { min-height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--paper); }
 .dark { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--ink); color: #FFF; font-weight: 500; display: inline-grid; place-items: center; }
-.line, .danger { min-height: 48px; border: 1px solid var(--edge); border-radius: 12px; background: transparent; font-weight: 500; }
-.line { margin-top: 10px; } .danger { color: var(--bad); border-color: var(--bad); }
+.line { min-height: 48px; border: 1px solid var(--edge); border-radius: 12px; background: transparent; font-weight: 500; }
+.line { margin-top: 10px; }
 
 .foot { position: sticky; bottom: 0; margin-top: auto; padding: 12px var(--side) calc(16px + env(safe-area-inset-bottom)); background: var(--ground); }
 .form .foot { margin-inline: calc(-1 * var(--side)); }
