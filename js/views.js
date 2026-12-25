@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225171124';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225171514';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,7 +114,7 @@ function profitBox(p, s) {
   </div>`;
 }
 
-export function project({ p, tab, items }) {
+export function project({ p, tab, items, filter }) {
   const s = summary(p), done = !!p.completed_at;
   return html`
     <header class="top">
@@ -131,8 +131,8 @@ export function project({ p, tab, items }) {
       <a href="#/p/${p.id}/entries" ${tab === 'entries' && html`aria-current="page"`}>רישומים</a>
       <a href="#/p/${p.id}/additions" ${tab === 'additions' && html`aria-current="page"`}>תוספות${p.open_additions > 0 && ` (${p.open_additions})`}</a>
     </nav>
-    <div class="body stack">${tab === 'money' ? moneyTab(p, s, items) : tab === 'entries' ? entriesTab({ p, items }) : additionsTab(p, items)}</div>
-    <div class="foot"><a class="main" href="#/p/${p.id}/entry/${tab === 'additions' ? 'addition' : 'expense'}">${tab === 'additions' ? 'תוספת חדשה' : 'רישום חדש'}</a></div>`;
+    <div class="body stack">${tab === 'money' ? moneyTab(p, s, items) : tab === 'entries' ? entriesTab({ p, items }, filter) : additionsTab(p, items)}</div>
+    <div class="foot"><a class="main" id="new-entry" href="${newEntryHash(p, tab === 'additions' ? 'addition' : tab === 'entries' ? filter : 'all')}">${tab === 'additions' ? 'תוספת חדשה' : 'רישום חדש'}</a></div>`;
 }
 
 function moneyTab(p, s, items) {
@@ -160,10 +160,13 @@ function moneyTab(p, s, items) {
 const FILTERS = { all: 'הכול', receipt: 'תקבולים', payment: 'תשלומים', expense: 'הוצאות', addition: 'תוספות' };
 
 /* Every entry of the project in one list, newest first. Each row opens for editing. */
-const entriesTab = (data) => html`
+/* A new entry starts with the kind the list is showing. */
+export const newEntryHash = (p, filter) => `#/p/${p.id}/entry/${KINDS[filter] ? filter : 'expense'}`;
+
+const entriesTab = (data, filter) => html`
   <div class="chips" role="group" aria-label="סינון רישומים">${Object.entries(FILTERS).map(([key, label]) =>
-    html`<button data-do="filter" data-kind="${key}" aria-pressed="${String(key === 'all')}">${label}</button>`)}</div>
-  <div class="stack" id="entries">${entryRows(data, 'all')}</div>`;
+    html`<button data-do="filter" data-kind="${key}" aria-pressed="${String(key === filter)}">${label}</button>`)}</div>
+  <div class="stack" id="entries">${entryRows(data, filter)}</div>`;
 
 export function entryRows({ p, items }, filter) {
   const rows = items.filter((x) => filter === 'all' || x.kind === filter);

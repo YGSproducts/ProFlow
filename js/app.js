@@ -1,10 +1,11 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225171124';
-import * as view from './views.js?v=20261225171124';
-import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225171124';
+import * as api from './api.js?v=20261225171514';
+import * as view from './views.js?v=20261225171514';
+import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225171514';
 
 const root = document.getElementById('app');
 let lastTab = 'money';                       // where the user came from, to return there
+let filter = { project: null, kind: 'all' };   // which entries are shown, kept while moving inside one project
 let user = null, screen = null, turn = 0;
 
 const show = (markup) => { root.innerHTML = markup.text; };
@@ -44,7 +45,8 @@ async function load(page, id, sub, key) {
     const tab = sub === 'additions' || sub === 'entries' ? sub : 'money';
     const items = tab === 'entries' ? await allEntries(p.id) : await api[tab === 'money' ? 'transactions' : 'additions'].list(p.id);
     lastTab = tab;
-    return { p, items, markup: view.project({ p, tab, items }) };
+    if (filter.project !== p.id) filter = { project: p.id, kind: 'all' };
+    return { p, items, markup: view.project({ p, tab, items, filter: filter.kind }) };
   }
   const data = { list: await api.projects.list(), done: page === 'done', query: '' };
   return { home: data, markup: view.home(data) };
@@ -114,6 +116,7 @@ const submit = {
     need(f.occurred_on, 'צריך לבחור תאריך.');
     const data = { party, trade: (f.trade ?? '').trim(), note: f.note.trim(), amount: net, occurred_on: f.occurred_on };
     await (row ? api.transactions.update(row.id, data) : api.transactions.create({ ...data, kind, project_id: p.id }));
+    if (filter.kind !== 'all') filter.kind = kind;   // so the entry just saved is visible
     go(listHash(screen), true);
   },
 };
@@ -148,6 +151,8 @@ const act = {
   unapprove: async () => { await api.additions.update(screen.row.id, { approved_at: null }); go(listHash(screen), true); },
   filter: (b) => {
     for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b));
+    filter.kind = b.dataset.kind;
+    document.getElementById('new-entry').setAttribute('href', view.newEntryHash(screen.p, filter.kind));
     document.getElementById('entries').innerHTML = view.entryRows(screen, b.dataset.kind).text;
   },
   'toggle-done': async () => {
