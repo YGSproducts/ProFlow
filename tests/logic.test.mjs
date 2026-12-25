@@ -16,4 +16,9 @@ test('project summary', () => {
   const o = summary({ price: 0, added: 0, budget_payments: 0, budget_purchases: 0, received: 0, paid: 5, spent: 0 });
   assert.equal(o.percent, 0); assert.equal(o.overrun, 0); assert.equal(o.whole.set, false);
 });
+test('expected profit', () => {
+  const p = { price: 50000, added: 0, budget_payments: 10000, budget_purchases: 4000, received: 0, paid: 0, spent: 9000, completed_at: null };
+  assert.equal(summary(p).expectedProfit, 31000); assert.equal(summary({ ...p, completed_at: 'x' }).expectedProfit, 41000);
+  assert.equal(summary({ ...p, spent: 0 }).expectedProfit, 36000);
+});
 test('display', () => { assert.match(money(-11240), /−11,240 ₪/); assert.match(money(84.75, true), /84\.75/); assert.equal(shortDate('2026-12-05'), '5.12.26'); assert.equal(today(new Date(2026, 0, 3)), '2026-01-03'); });

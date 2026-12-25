@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225170804';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225171124';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -103,6 +103,17 @@ const spent = (name, b, cls = '') => html`
     <span class="small ${b.over > 0 ? 'bad' : 'muted'}">${!b.set ? 'לא הוגדר תקציב' : b.over > 0 ? `חריגה של ${money(b.over)}` : `נשארו ${money(b.left)}`}</span>
   </div>`;
 
+function profitBox(p, s) {
+  const done = !!p.completed_at, loss = s.expectedProfit < 0;
+  if (!s.total) return html`<div class="profit"><span>רווח צפוי</span><small>כדי לחשב רווח צריך למלא את עלות הפרויקט ללקוח, דרך "עריכה".</small></div>`;
+  const missing = [!s.payments.set && 'לתשלומים', !s.purchases.set && 'לקניות'].filter(Boolean).join(' ו');
+  return html`<div class="profit">
+    <div class="row"><span>${loss ? 'הפסד' : 'רווח'} ${done ? 'סופי' : 'צפוי'}</span><b class="${loss ? 'bad' : ''}">${money(Math.abs(s.expectedProfit))}</b></div>
+    <small>${money(s.total)} מהלקוח, פחות ${money(s.expectedCost)} ${done ? 'שיצאו' : 'עלויות צפויות'}</small>
+    ${!done && missing && html`<small class="note">לא הוגדר תקציב ${missing}, ולכן הרווח עוד יכול לרדת.</small>`}
+  </div>`;
+}
+
 export function project({ p, tab, items }) {
   const s = summary(p), done = !!p.completed_at;
   return html`
@@ -128,6 +139,7 @@ function moneyTab(p, s, items) {
   const byPro = new Map();
   for (const t of items) if (t.kind === 'payment') byPro.set(t.party, (byPro.get(t.party) ?? 0) + +t.amount);
   return html`
+    ${profitBox(p, s)}
     <h2>כמה יצא מהתקציב</h2>
     <div class="box">
       ${spent('סה״כ', s.whole, 'whole')}

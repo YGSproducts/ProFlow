@@ -29,7 +29,10 @@ export function summary(p) {
   const cost = round2(+p.paid + +p.spent);
   const received = +p.received;
   const payments = budgetLine(+p.budget_payments, +p.paid), purchases = budgetLine(+p.budget_purchases, +p.spent);
+  /* Until the project ends, unspent budget still counts as a cost, so the profit is not shown too high. */
+  const expectedCost = p.completed_at ? cost : round2(Math.max(payments.budget, payments.used) + Math.max(purchases.budget, purchases.used));
   return {
+    expectedCost, expectedProfit: round2(total - expectedCost),
     total, cost, received,
     left: round2(total - received),
     payments, purchases,
