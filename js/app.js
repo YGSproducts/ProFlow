@@ -1,7 +1,8 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225183744';
-import * as view from './views.js?v=20261225183744';
-import { groupDigits, parseMoney, transferState, withVat, money, today, summary } from './logic.js?v=20261225183744';
+import * as api from './api.js?v=20261225194754';
+import * as view from './views.js?v=20261225194754';
+import { workbook, backupSheets } from './backup.js?v=20261225194754';
+import { groupDigits, parseMoney, transferState, withVat, money, today, summary } from './logic.js?v=20261225194754';
 
 const root = document.getElementById('app');
 let lastTab = 'money';                       // where the user came from, to return there
@@ -197,6 +198,19 @@ const act = {
     const { kind, row } = screen;
     await (kind === 'addition' ? api.additions : api.transactions).remove(row.id);
     go(listHash(screen), true);
+  },
+  backup: async () => {
+    const data = await api.everything();
+    const file = new File([workbook(backupSheets(data))], `ProFlow-${today()}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    // A second tap is needed: phones allow saving a file only right after a tap
+    if (!await ask({ title: 'הגיבוי מוכן', lines: [`פרויקטים: ${data.projects.length}, תנועות: ${data.transactions.length}, תוספות: ${data.additions.length}.`, 'כדאי לשמור אותו ב"קבצים" או לשלוח לעצמך.'], yes: 'שמירה' })) return;
+    if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+      try { return await navigator.share({ files: [file] }); }
+      catch (error) { if (error.name === 'AbortError') return; }
+    }
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   },
   'sign-out': () => api.auth.signOut(),
   'to-login': async () => {

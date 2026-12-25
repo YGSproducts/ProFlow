@@ -1,6 +1,6 @@
 /* The only file that talks to Supabase. */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225183744';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225194754';
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -57,4 +57,18 @@ export async function knownProfessionals() {
   const seen = new Map();
   for (const row of rows) if (!seen.has(row.party)) seen.set(row.party, row);
   return [...seen.values()].slice(0, 8);
+}
+
+/* Every row the user has, read in pages because the server returns up to 1,000 at a time. */
+export async function everything() {
+  const all = async (table) => {
+    const rows = [];
+    for (;;) {
+      const page = await run(db.from(table).select('*').order('created_at', { ascending: true }).order('id', { ascending: true }).range(rows.length, rows.length + 999));
+      rows.push(...page);
+      if (page.length < 1000) return rows;
+    }
+  };
+  const [projects, transactions, payouts, additions] = await Promise.all(['projects', 'transactions', 'payouts', 'additions'].map(all));
+  return { projects, transactions, payouts, additions };
 }

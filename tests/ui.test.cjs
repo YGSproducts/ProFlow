@@ -54,7 +54,7 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   await page.locator('[type=search]').fill('חיפה'); await see('לא נמצא'); await page.locator('[type=search]').fill('רמת'); await page.locator('.card').click(); await page.locator('.tabs').waitFor();
   await tap('סיום הפרויקט'); ask = await page.locator('dialog').innerText(); await tap('סיום'); await see('רווח סופי'); assert.match(ask, /33,400/); assert.match(ask, /תוספות שלא אושרו: 1/); assert.match(await text(), /57,400/); await shot('6-done');
   await link(/רמת גן/); await tap('פתיחת הפרויקט מחדש'); await see('נשאר לגבות');
-  await link('הגדרות'); await tap('יציאה מהחשבון'); await page.locator('[name=password]').waitFor();
+  await link('הגדרות'); await tap('הורדת גיבוי'); await see('הגיבוי מוכן'); const [file] = await Promise.all([page.waitForEvent('download'), tap('שמירה')]); assert.match(file.suggestedFilename(), /^ProFlow-.*\.xlsx$/); if (out) await file.saveAs(path.join(out, 'backup.xlsx')); await tap('יציאה מהחשבון'); await page.locator('[name=password]').waitFor();
   // Without an account: straight in on the first visit, and never a silent new account afterwards
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), guest = await context.newPage(); guest.on('pageerror', (e) => errors.push(e.message));
   await guest.route('**/cdn.jsdelivr.net/**', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, 'fake-supabase.js')) })); await guest.route('**/fonts.googleapis.com/**', (r) => r.abort());

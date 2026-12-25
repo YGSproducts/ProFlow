@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, transferState, VAT_RATE } from './logic.js?v=20261225183744';
+import { summary, money, shortDate, groupDigits, transferState, VAT_RATE } from './logic.js?v=20261225194754';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -276,7 +276,8 @@ export function entryForm({ p, kind, row, people, date, back }) {
 
 export const settingsPage = ({ email, noAccount }) => html`
   ${topBar('הגדרות', email, '#/')}
-  <div class="form">${noAccount
+  <div class="form"><h2>גיבוי</h2><p class="muted">קובץ אקסל עם כל הפרויקטים והרישומים שלך.</p><button class="dark" data-do="backup">הורדת גיבוי</button>
+  <h2>חשבון</h2>${noAccount
     ? html`<p>המערכת פתוחה בלי חשבון. הנתונים זמינים רק מהטלפון הזה, ומחיקת נתוני הדפדפן תמחק את הגישה אליהם.</p><button class="line" data-do="to-login">כניסה עם מייל</button>`
     : html`<button class="line" data-do="sign-out">יציאה מהחשבון</button>`}</div>`;
 
