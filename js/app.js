@@ -1,7 +1,7 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225170422';
-import * as view from './views.js?v=20261225170422';
-import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225170422';
+import * as api from './api.js?v=20261225170549';
+import * as view from './views.js?v=20261225170549';
+import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225170549';
 
 const root = document.getElementById('app');
 let lastTab = 'money';                       // where the user came from, to return there
@@ -131,6 +131,15 @@ root.addEventListener('submit', async (event) => {
   } finally { button.disabled = false; }
 });
 
+/* ---------- Questions before an action ---------- */
+function ask(options) {
+  const box = document.createElement('dialog');
+  box.innerHTML = view.question(options).text;
+  document.body.append(box);
+  box.showModal();
+  return new Promise((done) => box.addEventListener('close', () => { box.remove(); done(box.returnValue === 'yes'); }));
+}
+
 /* ---------- Buttons ---------- */
 const act = {
   retry: () => route(),
@@ -146,17 +155,18 @@ const act = {
     if (!p.completed_at) {
       if (s.left > 0) open.push(`נשאר לגבות ${money(s.left)}`);
       if (p.open_additions > 0) open.push(`תוספות שלא אושרו: ${p.open_additions}`);
-      if (!confirm(['לסיים את הפרויקט?', ...open, 'אפשר לפתוח אותו מחדש בכל רגע.'].join('\n'))) return;
+      if (!await ask({ title: 'לסיים את הפרויקט?', lines: [...open, 'אפשר לפתוח אותו מחדש בכל רגע.'], yes: 'סיום' })) return;
     }
     await api.projects.update(p.id, { completed_at: p.completed_at ? null : new Date().toISOString() });
     go(p.completed_at ? '#/' : '#/done');
   },
   'delete-project': async () => {
-    if (!confirm(`למחוק את "${screen.p.name}" עם כל הרישומים שלו?\nאי אפשר לשחזר.`)) return;
-    await api.projects.remove(screen.p.id); go('#/', true);
+    const { p } = screen;
+    if (!await ask({ title: 'האם אתה בטוח שאתה רוצה למחוק את הפרויקט?', lines: [`"${p.name}" יימחק עם כל הרישומים שלו. אי אפשר לשחזר.`], yes: 'מחיקה', danger: true })) return;
+    await api.projects.remove(p.id); go('#/', true);
   },
   'delete-entry': async () => {
-    if (!confirm('למחוק את הרישום? אי אפשר לשחזר.')) return;
+    if (!await ask({ title: 'האם אתה בטוח שאתה רוצה למחוק את הרישום?', lines: ['אי אפשר לשחזר.'], yes: 'מחיקה', danger: true })) return;
     const { kind, row } = screen;
     await (kind === 'addition' ? api.additions : api.transactions).remove(row.id);
     go(listHash(screen), true);

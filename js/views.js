@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225170422';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225170549';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,10 +13,10 @@ export const KINDS = {
   addition: { label: 'תוספת של לקוח', who: '' }
 };
 
-const topBar = (title, sub, back) => html`
+const topBar = (title, sub, back, action) => html`
   <header class="top bar">
     <a class="icon" href="${back}" aria-label="חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
-    <div><h1>${title}</h1>${sub && html`<p>${sub}</p>`}</div>
+    <div class="grow"><h1>${title}</h1>${sub && html`<p>${sub}</p>`}</div>${action}
   </header>`;
 
 const field = (label, name, value = '', attrs = html``) => html`
@@ -78,7 +78,7 @@ export function cards({ list, done, query }) {
 }
 
 export const projectForm = (p) => html`
-  ${topBar(p ? 'עריכת פרויקט' : 'פרויקט חדש', p?.name, p ? `#/p/${p.id}` : '#/')}
+  ${topBar(p ? 'עריכת פרויקט' : 'פרויקט חדש', p?.name, p ? `#/p/${p.id}` : '#/', p && html`<button class="icon" data-do="delete-project" aria-label="מחיקת הפרויקט"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>`)}
   <form data-form="project" class="form" novalidate>
     ${field('שם הפרויקט (חובה)', 'name', p?.name, html`maxlength="120" required placeholder="למשל: שיפוץ דירה, חיפה"`)}
     ${field('שם הלקוח', 'client_name', p?.client_name, html`maxlength="120"`)}
@@ -88,7 +88,6 @@ export const projectForm = (p) => html`
     ${field('תקציב לקניות (חומרים וציוד)', 'budget_purchases', plain(p?.budget_purchases), MONEY)}
     ${field('טלפון', 'client_phone', p?.client_phone, html`type="tel" dir="ltr"`)}
     ${alertLine}
-    ${p && html`<button type="button" class="danger" data-do="delete-project">מחיקת הפרויקט</button>`}
     <div class="foot"><button class="main">${p ? 'שמירה' : 'יצירת הפרויקט'}</button></div>
   </form>`;
 
@@ -208,3 +207,7 @@ export function entryForm({ p, kind, row, people, date, back }) {
 export const settingsPage = ({ email }) => html`
   ${topBar('הגדרות', email, '#/')}
   <div class="form"><button class="line" data-do="sign-out">יציאה מהחשבון</button></div>`;
+
+export const question = ({ title, lines, yes, danger }) => html`
+  <h2>${title}</h2>${lines.map((x) => html`<p>${x}</p>`)}
+  <form method="dialog" class="answers"><button value="no" autofocus>ביטול</button><button value="yes" class="${danger ? 'delete' : 'dark'}">${yes}</button></form>`;

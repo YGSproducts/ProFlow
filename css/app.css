@@ -39,6 +39,8 @@ strong, b { font-weight: 600; } small, .small { font-size: 14px; } small { color
 .quiet { min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; color: #FFF; text-decoration: underline; text-underline-offset: 4px; }
 .icon { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; }
 .icon svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.bar button.icon { border: 0; background: none; color: inherit; margin-inline-start: auto; margin-inline-end: -10px; }
+.bar button.icon svg { stroke-width: 1.8; }
 .summary { display: grid; gap: 10px; margin-top: 12px; }
 
 .meter { display: block; height: 8px; border-radius: 4px; background: #DCE3E7; overflow: hidden; }
@@ -91,3 +93,10 @@ input.amount { height: 64px; font-size: 30px; font-weight: 700; }
 .foot { position: sticky; bottom: 0; margin-top: auto; padding: 12px var(--side) calc(16px + env(safe-area-inset-bottom)); background: var(--ground); }
 .form .foot { margin-inline: calc(-1 * var(--side)); }
 .main { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: var(--action); color: var(--ink); font-size: 18px; font-weight: 600; display: grid; place-items: center; }
+
+dialog { width: min(340px, calc(100vw - 40px)); padding: 20px; border: 0; border-radius: 16px; color: var(--ink); background: var(--paper); }
+dialog::backdrop { background: rgb(20 35 46 / .55); }
+dialog h2 { margin: 0 0 8px; font-size: 19px; overflow-wrap: anywhere; } dialog p { overflow-wrap: anywhere; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.answers button { min-height: 48px; border: 1px solid var(--edge); border-radius: 10px; background: var(--paper); font-weight: 500; }
+.answers .dark { background: var(--ink); color: #FFF; } .answers .delete { background: var(--bad); border-color: var(--bad); color: #FFF; }
