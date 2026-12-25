@@ -1,7 +1,7 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225165319';
-import * as view from './views.js?v=20261225165319';
-import { groupDigits, parseMoney, money, today, summary } from './logic.js?v=20261225165319';
+import * as api from './api.js?v=20261225165346';
+import * as view from './views.js?v=20261225165346';
+import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225165346';
 
 const root = document.getElementById('app');
 let user = null, screen = null, turn = 0;
@@ -23,6 +23,7 @@ async function route() {
     if (mine !== turn) return;
     screen = next;
     show(next.markup);
+    showGross();
     scrollTo(0, 0);
   } catch (error) {
     if (mine !== turn) return;
@@ -159,6 +160,11 @@ root.addEventListener('click', async (event) => {
 });
 
 /* ---------- Typing ---------- */
+function showGross() {
+  const out = document.getElementById('gross');
+  if (out) out.textContent = money(withVat(parseMoney(root.querySelector('[name=amount]').value) || 0), true);
+}
+
 /* Adds the thousands commas while typing and keeps the cursor after the same digit. */
 function groupField(input) {
   const grouped = groupDigits(input.value);
@@ -170,6 +176,7 @@ function groupField(input) {
 }
 root.addEventListener('input', (event) => {
   if ('money' in event.target.dataset) groupField(event.target);
+  showGross();
   if (event.target.dataset.input === 'search') {
     screen.home.query = event.target.value;
     document.getElementById('cards').innerHTML = view.cards(screen.home).text;

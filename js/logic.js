@@ -17,6 +17,10 @@ export function groupDigits(text) {
   return dot < 0 ? grouped : `${grouped || '0'}.${clean.slice(dot + 1).replace(/\./g, '').slice(0, 2)}`;
 }
 
+/* Display only. What is saved is always the amount without VAT. */
+export const VAT_RATE = 18;
+export const withVat = (net) => round2(net * (100 + VAT_RATE) / 100);
+
 /* A budget of 0 means "not set", so it is never reported as exceeded. */
 const budgetLine = (budget, used) => ({ set: budget > 0, left: round2(budget - used), over: budget > 0 ? round2(Math.max(0, used - budget)) : 0 });
 

@@ -1,7 +1,7 @@
 // Run: node --test tests/logic.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupDigits, parseMoney, summary, money, today, shortDate } from '../js/logic.js';
+import { groupDigits, parseMoney, withVat, summary, money, today, shortDate } from '../js/logic.js';
 test('amounts', () => {
   assert.equal(parseMoney(''), null); assert.equal(parseMoney('1,250.50 ₪'), 1250.5); assert.equal(parseMoney('.5'), 0.5);
   for (const bad of ['abc', '-5', '1.234', '1.2.3', '.']) assert.ok(Number.isNaN(parseMoney(bad)), bad);
@@ -9,6 +9,7 @@ test('amounts', () => {
 test('commas', () => {
   for (const [a, b] of [['1000', '1,000'], ['999', '999'], ['1234567.5', '1,234,567.5'], ['12.', '12.'], ['.5', '0.5'], ['1000.999', '1,000.99'], ['1,0000', '10,000'], ['', ''], ['0', '0'], ['007', '7']]) assert.equal(groupDigits(a), b);
 });
+test('VAT display', () => { assert.equal(withVat(100), 118); assert.equal(withVat(84.75), 100.01); assert.equal(withVat(0), 0); });
 test('project summary', () => {
   const s = summary({ price: '86000', added: '4250', budget_payments: '20000', budget_purchases: '10000', received: '55000', paid: '17300', spent: '14700' });
   assert.deepEqual([s.total, s.left, s.cost, s.payments.left, s.purchases.over, s.overrun, s.balance, s.profit], [90250, 35250, 32000, 2700, 4700, 4700, 23000, 58250]);

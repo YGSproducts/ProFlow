@@ -1,6 +1,6 @@
 /* The only file that talks to Supabase. */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225165319';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225165346';
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 

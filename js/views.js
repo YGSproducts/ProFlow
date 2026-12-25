@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits } from './logic.js?v=20261225165319';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225165346';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -161,6 +161,7 @@ export function entryForm({ p, kind, row, people, date }) {
         ${Object.entries(KINDS).map(([key, k]) => html`<a href="#/p/${p.id}/entry/${key}" data-replace ${key === kind && html`aria-current="true"`}>${k.label}</a>`)}</div>`}
       ${isAddition && html`<label class="field">מה הלקוח ביקש?<input name="description" maxlength="300" value="${row?.description ?? ''}"></label>`}
       <label class="field">${isAddition ? 'מחיר ליחידה ללא מע"מ (אפשר להשאיר ריק)' : 'סכום ללא מע"מ'}<input class="amount" name="amount" value="${plain(isAddition ? row?.unit_price : row?.amount)}" ${MONEY}></label>
+      ${kind === 'receipt' && html`<div class="field"><span id="gross-label">סכום כולל מע"מ (${VAT_RATE}%), לתצוגה בלבד</span><output class="readonly" id="gross" aria-labelledby="gross-label"></output></div>`}
       ${isAddition && field('כמות', 'quantity', row ? String(+row.quantity) : '1', html`inputmode="decimal"`)}
       ${KINDS[kind].who && field(KINDS[kind].who, 'party', row?.party, html`maxlength="120"`)}
       ${kind === 'payment' && !row && people.length > 0 && html`<div class="chips">${people.map((x) => html`<button type="button" data-do="pick" data-name="${x.party}" data-trade="${x.trade}">${x.party}</button>`)}</div>`}

@@ -70,6 +70,7 @@ strong, b { font-weight: 600; } small, .small { font-size: 14px; } small { color
 .field { display: grid; gap: 6px; font-weight: 500; }
 input:not([type=checkbox]) { width: 100%; min-width: 0; height: 50px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--paper); font-weight: 400; appearance: none; }
 input[dir=ltr] { text-align: right; }
+.readonly { min-height: 50px; padding: 0 14px; display: flex; align-items: center; border-radius: 12px; background: #DCE3E7; font-size: 20px; font-weight: 600; }
 ::placeholder { color: #66757F; opacity: 1; }
 input.amount { height: 64px; font-size: 30px; font-weight: 700; }
 .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
