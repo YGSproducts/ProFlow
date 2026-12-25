@@ -1,0 +1,182 @@
+/* Turns data into markup. Every value goes through html``, which escapes it. */
+import { summary, money, shortDate } from './logic.js';
+
+class Safe { constructor(text) { this.text = text; } }
+const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const part = (v) => v instanceof Safe ? v.text : Array.isArray(v) ? v.map(part).join('') : v === null || v === undefined || v === false ? '' : escape(v);
+export const html = (strings, ...values) => new Safe(strings.reduce((out, s, i) => out + part(values[i - 1]) + s));
+
+export const KINDS = {
+  expense: { label: 'הוצאה', who: 'ספק או חנות' },
+  payment: { label: 'תשלום לבעל מקצוע', who: 'שם בעל המקצוע' },
+  receipt: { label: 'תקבול מלקוח', who: '' },
+  addition: { label: 'תוספת של לקוח', who: '' }
+};
+
+const topBar = (title, sub, back) => html`
+  <header class="top bar">
+    <a class="icon" href="${back}" aria-label="חזרה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+    <div><h1>${title}</h1>${sub && html`<p>${sub}</p>`}</div>
+  </header>`;
+
+const field = (label, name, value = '', attrs = html``) => html`
+  <label class="field">${label}<input name="${name}" value="${value ?? ''}" ${attrs}></label>`;
+const MONEY = html`inputmode="decimal" autocomplete="off" placeholder="0"`;
+const alertLine = html`<p class="error" role="alert"></p>`;
+const plain = (n) => +n ? String(+n) : '';
+const meter = (percent) => html`<span class="meter"><span style="width:${percent.toFixed(1)}%"></span></span>`;
+
+export const loading = () => html`<p class="center" role="status">טוען…</p>`;
+export const failure = (message) => html`<div class="center"><p>${message}</p><button class="dark" data-do="retry">ניסיון נוסף</button></div>`;
+
+export const login = () => html`
+  <header class="top hero"><span class="brand" dir="ltr">ProFlow</span><h1 class="big">כניסה</h1></header>
+  <form data-form="login" class="form">
+    ${field('מייל', 'email', '', html`type="email" autocomplete="username" dir="ltr" required`)}
+    ${field('סיסמה', 'password', '', html`type="password" autocomplete="current-password" dir="ltr" required`)}
+    ${alertLine}
+    <div class="foot"><button class="main">כניסה</button></div>
+  </form>`;
+
+function card(p) {
+  const s = summary(p), notes = [];
+  if (!p.completed_at && s.overBudget) notes.push(`חריגה של ${money(-s.budgetLeft)} מהתקציב`);
+  if (p.open_additions > 0) notes.push(p.open_additions === 1 ? 'תוספת אחת לטיפול' : `${p.open_additions} תוספות לטיפול`);
+  return html`
+    <a class="card" href="#/p/${p.id}">
+      <span><strong>${p.name}</strong><small>${p.client_name}</small></span>
+      <span class="row"><span class="muted">${p.completed_at ? 'רווח סופי' : 'נשאר לגבות'}</span><b class="sum">${money(p.completed_at ? s.profit : s.left)}</b></span>
+      ${meter(s.percent)}
+      ${notes.length > 0 && html`<span class="note">${notes.join(' · ')}</span>`}
+    </a>`;
+}
+
+export function home({ list, done, query }) {
+  const active = list.filter((p) => !p.completed_at);
+  const left = active.reduce((sum, p) => sum + summary(p).left, 0);
+  return html`
+    <header class="top hero">
+      <div class="row"><span class="brand" dir="ltr">ProFlow</span><a class="quiet" href="#/settings">הגדרות</a></div>
+      <div><p>נשאר לגבות בפרויקטים הפעילים</p><p class="big">${money(left)}</p></div>
+    </header>
+    <nav class="pills" aria-label="סינון פרויקטים">
+      <a href="#/" ${!done && html`aria-current="page"`}>פעילים</a>
+      <a href="#/done" ${done && html`aria-current="page"`}>הסתיימו</a>
+    </nav>
+    <div class="body">
+      <input class="search" type="search" aria-label="חיפוש פרויקט" placeholder="חיפוש לפי פרויקט או לקוח" value="${query}" data-input="search">
+      <div class="stack" id="cards">${cards({ list, done, query })}</div>
+    </div>
+    <div class="foot"><a class="main" href="#/new">פרויקט חדש</a></div>`;
+}
+
+export function cards({ list, done, query }) {
+  const q = query.trim().toLowerCase();
+  const rows = list.filter((p) => !!p.completed_at === done && (!q || `${p.name} ${p.client_name}`.toLowerCase().includes(q)));
+  if (rows.length) return html`${rows.map(card)}`;
+  return html`<p class="muted">${q ? 'לא נמצא פרויקט מתאים.' : done ? 'עוד אין פרויקטים שהסתיימו.' : 'עוד אין פרויקטים. מתחילים בכפתור "פרויקט חדש".'}</p>`;
+}
+
+export const projectForm = (p) => html`
+  ${topBar(p ? 'עריכת פרויקט' : 'פרויקט חדש', p?.name, p ? `#/p/${p.id}` : '#/')}
+  <form data-form="project" class="form" novalidate>
+    ${field('שם הפרויקט', 'name', p?.name, html`maxlength="120" placeholder="למשל: שיפוץ דירה, חיפה"`)}
+    ${field('שם הלקוח', 'client_name', p?.client_name, html`maxlength="120"`)}
+    <p class="muted">אפשר להשלים את השאר אחר כך. הסכומים ללא מע"מ.</p>
+    ${field('מחיר ללקוח', 'price', plain(p?.price), MONEY)}
+    ${field('תקציב עלויות', 'budget', plain(p?.budget), MONEY)}
+    ${field('טלפון', 'client_phone', p?.client_phone, html`type="tel" dir="ltr"`)}
+    ${field('כתובת', 'address', p?.address)}
+    ${alertLine}
+    ${p && html`<button type="button" class="danger" data-do="delete-project">מחיקת הפרויקט</button>`}
+    <div class="foot"><button class="main">${p ? 'שמירה' : 'יצירת הפרויקט'}</button></div>
+  </form>`;
+
+const line = (label, value, cls = '') => html`<div class="row"><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
+
+export function project({ p, tab, items }) {
+  const s = summary(p), done = !!p.completed_at;
+  return html`
+    <header class="top">
+      <div class="bar"><a class="icon" href="${done ? '#/done' : '#/'}" aria-label="חזרה לפרויקטים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+        <div class="grow"><h1>${p.name}</h1><p>${p.client_name}</p></div><a class="quiet" href="#/p/${p.id}/edit">עריכה</a></div>
+      <div class="summary">
+        <div class="row"><span>${done ? 'רווח סופי' : 'נשאר לגבות'}</span><b class="big">${money(done ? s.profit : s.left)}</b></div>
+        ${meter(s.percent)}
+        <div class="row small"><span>התקבל ${money(s.received)}</span><span>מתוך ${money(s.total)}</span></div>
+      </div>
+    </header>
+    <nav class="tabs" aria-label="חלקי הפרויקט">
+      <a href="#/p/${p.id}" ${tab === 'money' && html`aria-current="page"`}>כסף</a>
+      <a href="#/p/${p.id}/additions" ${tab === 'additions' && html`aria-current="page"`}>תוספות${p.open_additions > 0 && ` (${p.open_additions})`}</a>
+    </nav>
+    <div class="body stack">${tab === 'money' ? moneyTab(p, s, items) : additionsTab(p, items)}</div>
+    <div class="foot"><a class="main" href="#/p/${p.id}/entry/${tab === 'money' ? 'expense' : 'addition'}">${tab === 'money' ? 'רישום חדש' : 'תוספת חדשה'}</a></div>`;
+}
+
+function moneyTab(p, s, items) {
+  const byPro = new Map();
+  for (const t of items) if (t.kind === 'payment') byPro.set(t.party, (byPro.get(t.party) ?? 0) + +t.amount);
+  return html`
+    <dl class="box">
+      ${line('מחיר מקורי', money(p.price))}
+      ${line('תוספות מאושרות', money(p.added), 'end')}
+      ${line('עלות עד עכשיו', money(s.cost))}
+      ${s.hasBudget ? line(s.overBudget ? 'חריגה מהתקציב' : 'נותר בתקציב', money(Math.abs(s.budgetLeft)), s.overBudget ? 'bad' : '') : line('תקציב עלויות', 'לא הוגדר')}
+      ${line('מאזן נוכחי', money(s.balance))}
+    </dl>
+    ${byPro.size > 0 && html`<h2>שולם לבעלי מקצוע</h2><dl class="box">${[...byPro].map(([name, sum]) => line(name, money(sum)))}</dl>`}
+    <h2>תנועות</h2>
+    ${items.length === 0 && html`<p class="muted">עוד לא נרשמו תנועות.</p>`}
+    ${items.map((t) => html`
+      <a class="item" href="#/p/${p.id}/t/${t.id}">
+        <span><span>${t.party || (t.kind === 'receipt' ? 'תשלום מהלקוח' : '')}</span><small>${[KINDS[t.kind].label, t.trade, shortDate(t.occurred_on), t.note].filter(Boolean).join(' · ')}</small></span>
+        <b class="${t.kind === 'receipt' ? 'good' : ''}">${money(t.kind === 'receipt' ? t.amount : -t.amount, true)}</b>
+      </a>`)}
+    <button class="line" data-do="toggle-done">${p.completed_at ? 'פתיחת הפרויקט מחדש' : 'סיום הפרויקט'}</button>`;
+}
+
+function additionsTab(p, items) {
+  if (!items.length) return html`<p class="muted">אין תוספות. כשהלקוח מבקש משהו נוסף, רושמים אותו כאן מיד.</p>`;
+  return html`${items.map((a) => html`
+    <div class="box pad">
+      <a class="row plain" href="#/p/${p.id}/a/${a.id}"><span>${a.description}${+a.quantity !== 1 && ` × ${+a.quantity}`}</span><b>${a.amount === null ? 'חסר מחיר' : money(a.amount, true)}</b></a>
+      ${a.approved_at ? html`<span class="good small">אושרה ונוספה למחיר</span>`
+        : a.amount === null ? html`<div class="row"><span class="note">לא נכללת בחישוב</span><a class="dark" href="#/p/${p.id}/a/${a.id}">הוספת מחיר</a></div>`
+        : html`<div class="row"><span class="note">ממתינה לאישור הלקוח</span><button class="dark" data-do="approve" data-id="${a.id}">הלקוח אישר</button></div>`}
+    </div>`)}`;
+}
+
+/* One form for the four kinds. `row` is set when editing an existing entry. */
+export function entryForm({ p, kind, row, people, vatRate, date }) {
+  const isAddition = kind === 'addition';
+  return html`
+    ${topBar(row ? 'עריכת רישום' : 'רישום חדש', p.name, `#/p/${p.id}${isAddition ? '/additions' : ''}`)}
+    <form data-form="entry" class="form" novalidate>
+      ${row ? html`<p class="kind">${KINDS[kind].label}</p>` : html`<div class="kinds" role="group" aria-label="סוג הרישום">
+        ${Object.entries(KINDS).map(([key, k]) => html`<a href="#/p/${p.id}/entry/${key}" data-replace ${key === kind && html`aria-current="true"`}>${k.label}</a>`)}</div>`}
+      ${isAddition && html`<label class="field">מה הלקוח ביקש?<input name="description" maxlength="300" value="${row?.description ?? ''}"></label>`}
+      <label class="field">${isAddition ? 'מחיר ליחידה (אפשר להשאיר ריק)' : 'סכום'}<input class="amount" name="amount" value="${plain(isAddition ? row?.unit_price : row?.amount)}" ${MONEY} data-input="amount"></label>
+      <label class="check"><input type="checkbox" name="with_vat" data-input="amount" ${!row && !isAddition && html`checked`}><span>הסכום כולל מע"מ (${vatRate}%)</span><output class="muted" id="net"></output></label>
+      ${isAddition && field('כמות', 'quantity', row ? String(+row.quantity) : '1', html`inputmode="decimal"`)}
+      ${KINDS[kind].who && field(KINDS[kind].who, 'party', row?.party, html`maxlength="120"`)}
+      ${kind === 'payment' && !row && people.length > 0 && html`<div class="chips">${people.map((x) => html`<button type="button" data-do="pick" data-name="${x.party}" data-trade="${x.trade}">${x.party}</button>`)}</div>`}
+      ${kind === 'payment' && field('תחום (למשל: חשמל)', 'trade', row?.trade)}
+      ${!isAddition && field('תאריך', 'occurred_on', row?.occurred_on ?? date, html`type="date"`)}
+      ${!isAddition && field('הערה (לא חובה)', 'note', row?.note)}
+      ${alertLine}
+      ${row?.approved_at && html`<button type="button" class="line" data-do="unapprove">ביטול אישור הלקוח</button>`}
+      ${row && html`<button type="button" class="danger" data-do="delete-entry">מחיקת הרישום</button>`}
+      <div class="foot"><button class="main">שמירה</button></div>
+    </form>`;
+}
+
+export const settingsPage = ({ vatRate, email }) => html`
+  ${topBar('הגדרות', email, '#/')}
+  <form data-form="settings" class="form" novalidate>
+    ${field('שיעור מע"מ באחוזים', 'vat_rate', String(vatRate), html`inputmode="decimal"`)}
+    <p class="muted">השינוי חל על רישומים חדשים בלבד.</p>
+    ${alertLine}
+    <button type="button" class="line" data-do="sign-out">יציאה מהחשבון</button>
+    <div class="foot"><button class="main">שמירה</button></div>
+  </form>`;

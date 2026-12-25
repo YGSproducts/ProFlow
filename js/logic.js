@@ -1,0 +1,46 @@
+/* Business rules only: no page, no network. All stored amounts exclude VAT. */
+
+export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/* '' -> null (nothing typed), a valid amount -> number, anything else -> NaN */
+export function parseMoney(text) {
+  const clean = String(text ?? '').replace(/[\s,₪\u2066\u2069]/g, '');
+  if (clean === '') return null;
+  return /^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(clean) ? Number(clean) : NaN;
+}
+
+export const toNet = (gross, vatRate) => round2(gross / (1 + vatRate / 100));
+
+export function summary(p) {
+  const total = round2(+p.price + +p.added);
+  const cost = round2(+p.paid + +p.spent);
+  const received = +p.received;
+  return {
+    total, cost, received,
+    left: round2(total - received),
+    budgetLeft: round2(+p.budget - cost),
+    hasBudget: +p.budget > 0,
+    overBudget: +p.budget > 0 && cost > +p.budget,
+    balance: round2(received - cost),
+    profit: round2(total - cost),
+    percent: total > 0 ? Math.min(100, Math.max(0, received / total * 100)) : 0
+  };
+}
+
+/* The isolate marks keep the minus and the shekel sign in place inside Hebrew text. */
+export function money(n, exact = false) {
+  const value = exact ? round2(+n) : Math.round(+n);
+  const digits = Number.isInteger(value) ? 0 : 2;
+  const text = Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `\u2066${value < 0 ? '\u2212' : ''}${text} ₪\u2069`;
+}
+
+export function today(now = new Date()) {
+  const two = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+export function shortDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d}.${m}.${String(y).slice(2)}`;
+}
