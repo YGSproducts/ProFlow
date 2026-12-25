@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225165612';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225170422';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,7 +24,7 @@ const field = (label, name, value = '', attrs = html``) => html`
 const MONEY = html`inputmode="decimal" autocomplete="off" placeholder="0" dir="ltr" data-money`;
 const alertLine = html`<p class="error" role="alert"></p>`;
 const plain = (n) => +n ? groupDigits(String(+n)) : '';
-const meter = (percent) => html`<span class="meter"><span style="width:${percent.toFixed(1)}%"></span></span>`;
+const meter = (percent, over = false) => html`<span class="meter ${over ? 'over' : ''}"><span style="width:${percent.toFixed(1)}%"></span></span>`;
 
 export const loading = () => html`<p class="center" role="status">טוען…</p>`;
 export const failure = (message) => html`<div class="center"><p>${message}</p><button class="dark" data-do="retry">ניסיון נוסף</button></div>`;
@@ -94,8 +94,13 @@ export const projectForm = (p) => html`
 
 const line = (label, value, cls = '') => html`<div class="row"><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
 
-const budgetRow = (name, b) => !b.set ? line(`תקציב ל${name}`, 'לא הוגדר')
-  : b.over > 0 ? line(`חריגה בתקציב ה${name}`, money(b.over), 'bad') : line(`נותר ל${name}`, money(b.left));
+/* "Spent X out of Y", with a bar. The same shape for the whole budget and for each part of it. */
+const spent = (name, b, cls = '') => html`
+  <div class="spent ${cls}">
+    <div class="row"><span>${name}</span><span><b>${money(b.used)}</b>${b.set && html` <span class="muted">מתוך ${money(b.budget)}</span>`}</span></div>
+    ${b.set && meter(b.percent, b.over > 0)}
+    <span class="small ${b.over > 0 ? 'bad' : 'muted'}">${!b.set ? 'לא הוגדר תקציב' : b.over > 0 ? `חריגה של ${money(b.over)}` : `נשארו ${money(b.left)}`}</span>
+  </div>`;
 
 export function project({ p, tab, items }) {
   const s = summary(p), done = !!p.completed_at;
@@ -122,14 +127,19 @@ function moneyTab(p, s, items) {
   const byPro = new Map();
   for (const t of items) if (t.kind === 'payment') byPro.set(t.party, (byPro.get(t.party) ?? 0) + +t.amount);
   return html`
+    <h2>כמה יצא מהתקציב</h2>
+    <div class="box">
+      ${spent('סה״כ', s.whole, 'whole')}
+      ${spent('בעלי מקצוע', s.payments)}
+      ${spent('קניות', s.purchases)}
+    </div>
+    <h2>כמה הלקוח משלם</h2>
     <dl class="box">
       ${line('עלות הפרויקט ללקוח', money(p.price))}
       ${line('תוספות מאושרות', money(p.added), 'end')}
-      ${line('עלות עד עכשיו', money(s.cost))}
-      ${budgetRow('תשלומים', s.payments)}
-      ${budgetRow('קניות', s.purchases)}
-      ${line('מאזן נוכחי', money(s.balance))}
+      ${line('סה״כ', money(s.total))}
     </dl>
+    <dl class="box">${line('מה שהתקבל פחות מה שיצא', money(s.balance), s.balance < 0 ? 'bad' : '')}</dl>
     ${byPro.size > 0 && html`<h2>שולם לבעלי מקצוע</h2><dl class="box">${[...byPro].map(([name, sum]) => line(name, money(sum)))}</dl>`}
     <button class="line" data-do="toggle-done">${p.completed_at ? 'פתיחת הפרויקט מחדש' : 'סיום הפרויקט'}</button>`;
 }

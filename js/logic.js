@@ -22,7 +22,7 @@ export const VAT_RATE = 18;
 export const withVat = (net) => round2(net * (100 + VAT_RATE) / 100);
 
 /* A budget of 0 means "not set", so it is never reported as exceeded. */
-const budgetLine = (budget, used) => ({ set: budget > 0, left: round2(budget - used), over: budget > 0 ? round2(Math.max(0, used - budget)) : 0 });
+const budgetLine = (budget, used) => ({ budget, used, set: budget > 0, percent: budget > 0 ? Math.min(100, used / budget * 100) : 0, left: round2(budget - used), over: budget > 0 ? round2(Math.max(0, used - budget)) : 0 });
 
 export function summary(p) {
   const total = round2(+p.price + +p.added);
@@ -33,6 +33,7 @@ export function summary(p) {
     total, cost, received,
     left: round2(total - received),
     payments, purchases,
+    whole: payments.set && purchases.set ? budgetLine(round2(payments.budget + purchases.budget), cost) : budgetLine(0, cost),
     overrun: round2(payments.over + purchases.over),
     balance: round2(received - cost),
     profit: round2(total - cost),

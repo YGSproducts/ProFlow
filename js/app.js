@@ -1,7 +1,7 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225165612';
-import * as view from './views.js?v=20261225165612';
-import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225165612';
+import * as api from './api.js?v=20261225170422';
+import * as view from './views.js?v=20261225170422';
+import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225170422';
 
 const root = document.getElementById('app');
 let lastTab = 'money';                       // where the user came from, to return there

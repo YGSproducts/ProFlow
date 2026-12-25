@@ -45,6 +45,10 @@ strong, b { font-weight: 600; } small, .small { font-size: 14px; } small { color
 .meter > span { display: block; height: 100%; background: var(--blue); }
 .top .meter { background: #3A4C59; } .top .meter > span { background: var(--sky); }
 
+.meter.over > span { background: var(--bad); }
+.spent { display: grid; gap: 6px; padding: 12px 0; } .spent .muted { font-weight: 400; }
+.whole { border-bottom: 1px solid var(--hair); } .whole b { font-size: 21px; font-weight: 700; }
+
 .pills { display: flex; gap: 8px; padding: 16px var(--side) 0; }
 .pills a { min-height: 44px; padding: 0 20px; display: grid; place-items: center; border-radius: 10px; background: #D7DFE4; font-weight: 500; }
 .pills a[aria-current], .kinds a[aria-current] { background: var(--ink); color: #FFF; border-color: var(--ink); }
