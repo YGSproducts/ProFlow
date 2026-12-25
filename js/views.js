@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225171514';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225180748';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,8 +37,13 @@ export const login = () => html`
     ${field('מייל', 'email', '', html`type="email" autocomplete="username" dir="ltr" required`)}
     ${field('סיסמה', 'password', '', html`type="password" autocomplete="current-password" dir="ltr" required`)}
     ${alertLine}
+    <button type="button" class="line" data-do="no-account">להמשיך בלי חשבון</button>
     <div class="foot"><button class="main">כניסה</button></div>
   </form>`;
+
+/* This phone already has data without an account, but its key could not be read (usually no connection). */
+export const lost = () => html`<div class="center"><p>לא הצלחנו להתחבר לנתונים ששמורים מהטלפון הזה. בדקו את החיבור לאינטרנט.</p>
+  <button class="dark" data-do="reload">ניסיון נוסף</button><button class="line pad" data-do="start-over">התחלה מחדש</button></div>`;
 
 function card(p) {
   const s = summary(p), notes = [];
@@ -220,9 +225,11 @@ export function entryForm({ p, kind, row, people, date, back }) {
     </form>`;
 }
 
-export const settingsPage = ({ email }) => html`
+export const settingsPage = ({ email, noAccount }) => html`
   ${topBar('הגדרות', email, '#/')}
-  <div class="form"><button class="line" data-do="sign-out">יציאה מהחשבון</button></div>`;
+  <div class="form">${noAccount
+    ? html`<p>המערכת פתוחה בלי חשבון. הנתונים זמינים רק מהטלפון הזה, ומחיקת נתוני הדפדפן תמחק את הגישה אליהם.</p><button class="line" data-do="to-login">כניסה עם מייל</button>`
+    : html`<button class="line" data-do="sign-out">יציאה מהחשבון</button>`}</div>`;
 
 export const question = ({ title, lines, yes, danger }) => html`
   <h2>${title}</h2>${lines.map((x) => html`<p>${x}</p>`)}

@@ -1,11 +1,12 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225171514';
-import * as view from './views.js?v=20261225171514';
-import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225171514';
+import * as api from './api.js?v=20261225180748';
+import * as view from './views.js?v=20261225180748';
+import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225180748';
 
 const root = document.getElementById('app');
 let lastTab = 'money';                       // where the user came from, to return there
 let filter = { project: null, kind: 'all' };   // which entries are shown, kept while moving inside one project
+let gate = 'login';                          // what to show when nobody is signed in
 let user = null, screen = null, turn = 0;
 
 const show = (markup) => { root.innerHTML = markup.text; };
@@ -17,7 +18,7 @@ const go = (hash, replace) => {
 /* ---------- Navigation ---------- */
 async function route() {
   const mine = ++turn;                       // a slower, older screen must not cover a newer one
-  if (!user) { screen = null; return show(view.login()); }
+  if (!user) { screen = null; return show(gate === 'lost' ? view.lost() : view.login()); }
   const [, page = '', id, sub, key] = location.hash.split('/');
   show(view.loading());
   try {
@@ -36,7 +37,7 @@ async function route() {
 
 async function load(page, id, sub, key) {
   if (page === 'new') return { markup: view.projectForm(null) };
-  if (page === 'settings') return { markup: view.settingsPage({ email: user.email }) };
+  if (page === 'settings') return { markup: view.settingsPage({ email: user.email, noAccount: user.is_anonymous }) };
   if (page === 'p') {
     const p = await api.projects.get(id);
     if (!p) return { markup: view.failure('הפרויקט לא נמצא.') };
@@ -176,7 +177,15 @@ const act = {
     await (kind === 'addition' ? api.additions : api.transactions).remove(row.id);
     go(listHash(screen), true);
   },
-  'sign-out': () => api.auth.signOut()
+  'sign-out': () => api.auth.signOut(),
+  'to-login': async () => {
+    if (await ask({ title: 'לעבור לחשבון עם מייל?', lines: ['הנתונים שנרשמו בלי חשבון לא יעברו אליו, ולא תהיה אליהם גישה.'], yes: 'מעבר', danger: true })) await api.auth.signOut();
+  },
+  'no-account': () => api.auth.startWithoutAccount(),
+  reload: () => location.reload(),
+  'start-over': async () => {
+    if (await ask({ title: 'להתחיל מחדש?', lines: ['לא תהיה יותר גישה לנתונים שנרשמו מהטלפון הזה.'], yes: 'התחלה מחדש', danger: true })) await api.auth.startWithoutAccount();
+  }
 };
 
 root.addEventListener('click', async (event) => {
@@ -220,9 +229,27 @@ root.addEventListener('input', (event) => {
 /* ---------- Start ---------- */
 addEventListener('hashchange', route);
 show(view.loading());
-api.auth.onChange((next) => {
+/* Remembers how this phone was last used. Without it, a failed connection could look like
+   a first visit, and a new empty account would replace the one that holds the data. */
+const used = {
+  get: () => { try { return localStorage.getItem('proflow_used'); } catch { return null; } },
+  set: (value) => { try { localStorage.setItem('proflow_used', value); } catch { /* private mode */ } }
+};
+
+api.auth.onChange((next, event) => {
   if (next?.id === user?.id && screen !== null) return;   // token refresh, same person
   user = next;
+  if (user) used.set(user.is_anonymous ? 'no-account' : 'email');
+  else if (event === 'SIGNED_OUT' && screen !== null) used.set('email');   // left on purpose
   // Supabase must finish its own callback before new requests are made
-  setTimeout(route);
+  setTimeout(async () => {
+    if (!user) {
+      gate = used.get() === 'no-account' ? 'lost' : 'login';
+      if (!used.get()) {                                    // first visit: straight in, nothing to type
+        try { return void await api.auth.startWithoutAccount(); }
+        catch (error) { console.error(error); }
+      }
+    }
+    route();
+  });
 });

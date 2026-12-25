@@ -12,6 +12,7 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   const shot = async (n) => { const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, n + ' overflows: ' + w); if (out) await page.screenshot({ path: path.join(out, n + '.png') }); };
   const text = () => page.locator('#app').innerText();
   const entry = async (kind, amount, fields = {}) => { await page.locator('.foot .main').click(); if (kind) await link(kind); await page.locator('[name=amount]').fill(amount); for (const [k, v] of Object.entries(fields)) await page.locator(`#app [name=${k}]`).fill(v); await tap('שמירה'); await page.locator('.tabs').waitFor(); };
+  await page.addInitScript(() => { window.noAnonymous = true; });
   await page.goto('http://localhost:' + server.address().port);
   await page.locator('[name=email]').fill('demo@example.com'); await page.locator('[name=password]').fill('no'); await tap('כניסה'); await see('המייל או הסיסמה לא נכונים'); await shot('1-login');
   await page.locator('[name=password]').fill('ok'); await tap('כניסה'); await see('עוד אין פרויקטים');
@@ -45,5 +46,11 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   await tap('סיום הפרויקט'); ask = await page.locator('dialog').innerText(); await tap('סיום'); await see('רווח סופי'); assert.match(ask, /33,400/); assert.match(ask, /תוספות שלא אושרו: 1/); assert.match(await text(), /57,400/); await shot('6-done');
   await link(/רמת גן/); await tap('פתיחת הפרויקט מחדש'); await see('נשאר לגבות');
   await link('הגדרות'); await tap('יציאה מהחשבון'); await page.locator('[name=password]').waitFor();
+  // Without an account: straight in on the first visit, and never a silent new account afterwards
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), guest = await context.newPage(); guest.on('pageerror', (e) => errors.push(e.message));
+  await guest.route('**/cdn.jsdelivr.net/**', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, 'fake-supabase.js')) })); await guest.route('**/fonts.googleapis.com/**', (r) => r.abort());
+  const url = 'http://localhost:' + server.address().port; await guest.goto(url); await guest.getByText('עוד אין פרויקטים').waitFor({ timeout: 3000 }); assert.equal(await guest.locator('[type=password]').count(), 0);
+  await guest.reload(); await guest.getByText('לא הצלחנו להתחבר לנתונים').waitFor({ timeout: 3000 }); await guest.getByRole('button', { name: 'התחלה מחדש' }).click(); await guest.locator('dialog .delete').click(); await guest.getByText('עוד אין פרויקטים').waitFor({ timeout: 3000 });
+  await guest.getByRole('link', { name: 'הגדרות' }).click(); await guest.getByRole('button', { name: 'כניסה עם מייל' }).click(); await guest.locator('dialog .delete').click(); await guest.locator('[type=password]').waitFor({ timeout: 3000 });
   assert.deepEqual(errors, []); console.log('UI: all passed'); await browser.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

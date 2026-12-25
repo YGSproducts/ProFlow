@@ -1,6 +1,6 @@
 /* The only file that talks to Supabase. */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225171514';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225180748';
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -11,8 +11,9 @@ async function run(query) {
 }
 
 export const auth = {
-  onChange: (fn) => db.auth.onAuthStateChange((_event, session) => fn(session?.user ?? null)),
+  onChange: (fn) => db.auth.onAuthStateChange((event, session) => fn(session?.user ?? null, event)),
   signIn: (email, password) => run(db.auth.signInWithPassword({ email, password })),
+  startWithoutAccount: () => run(db.auth.signInAnonymously()),
   signOut: () => db.auth.signOut({ scope: 'local' })
 };
 

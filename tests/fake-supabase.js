@@ -25,4 +25,5 @@ class Q {
 export const createClient = () => ({ from: (t) => new Q(t), auth: {
   onAuthStateChange(f) { cb = f; setTimeout(() => f('INITIAL_SESSION', null)); },
   async signInWithPassword({ email, password }) { if (password !== 'ok') return { data: null, error: { status: 400 } }; user = { id: 'u', email }; cb('SIGNED_IN', { user }); return { data: {}, error: null }; },
+  async signInAnonymously() { if (window.noAnonymous) return { data: null, error: { status: 422 } }; user = { id: 'anon', email: '', is_anonymous: true }; cb('SIGNED_IN', { user }); return { data: {}, error: null }; },
   async signOut() { user = null; cb('SIGNED_OUT', null); } } });
