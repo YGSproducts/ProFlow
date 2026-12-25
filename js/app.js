@@ -75,9 +75,9 @@ const submit = {
     catch (error) { throw new Invalid(error.status === 400 ? 'המייל או הסיסמה לא נכונים.' : 'הכניסה נכשלה. בדקו את החיבור ונסו שוב.'); }
   },
   async project(f) {
-    need(f.name.trim() && f.client_name.trim(), 'צריך למלא שם פרויקט ושם לקוח.');
+    need(f.name.trim(), 'צריך למלא שם פרויקט.');
     const row = {
-      name: f.name.trim(), client_name: f.client_name.trim(), client_phone: f.client_phone.trim(), address: f.address.trim(),
+      name: f.name.trim(), client_name: f.client_name.trim(), client_phone: f.client_phone.trim(),
       price: readMoney(f.price, 'עלות הפרויקט ללקוח') ?? 0,
       budget_payments: readMoney(f.budget_payments, 'תקציב לתשלומים') ?? 0, budget_purchases: readMoney(f.budget_purchases, 'תקציב לקניות') ?? 0
     };

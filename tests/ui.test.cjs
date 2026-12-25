@@ -29,6 +29,7 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   assert.match(await text(), /מתוך .86,000/); await tap('הלקוח אישר'); await see('אושרה ונוספה למחיר'); assert.match(await text(), /מתוך .88,400/);
   await link('כסף'); await see('תנועות'); await link(/חנות קרמיקה/); await page.locator('[name=amount]').fill('1500'); await tap('שמירה'); await see(/−1,500/);
   await link(/חנות קרמיקה/); await tap('מחיקת הרישום'); await page.locator('.tabs').waitFor(); assert.ok(!(await text()).includes('חנות קרמיקה'));
+  await page.goto(page.url().split('#')[0] + '#/new'); await page.locator('[name=name]').fill('ללא לקוח'); assert.equal(await page.locator('[name=address]').count(), 0); await tap('יצירת הפרויקט'); await see('עוד לא נרשמו'); await link('עריכה'); await tap('מחיקת הפרויקט'); await see('נשאר לגבות'); await page.locator('.card').waitFor(); assert.equal(await page.locator('.card').count(), 1);
   await page.goto(page.url().split('#')[0] + '#/'); await see('נשאר לגבות'); await shot('5-home');
   await page.locator('[type=search]').fill('חיפה'); await see('לא נמצא'); await page.locator('[type=search]').fill('רמת'); await page.locator('.card').click(); await page.locator('.tabs').waitFor();
   await tap('סיום הפרויקט'); await see('רווח סופי'); assert.match(ask, /33,400/); assert.match(ask, /תוספות שלא אושרו: 1/); assert.match(await text(), /57,400/); await shot('6-done');

@@ -44,7 +44,7 @@ function card(p) {
   if (p.open_additions > 0) notes.push(p.open_additions === 1 ? 'תוספת אחת לטיפול' : `${p.open_additions} תוספות לטיפול`);
   return html`
     <a class="card" href="#/p/${p.id}">
-      <span><strong>${p.name}</strong><small>${p.client_name}</small></span>
+      <span><strong>${p.name}</strong>${p.client_name && html`<small>${p.client_name}</small>`}</span>
       <span class="row"><span class="muted">${p.completed_at ? 'רווח סופי' : 'נשאר לגבות'}</span><b class="sum">${money(p.completed_at ? s.profit : s.left)}</b></span>
       ${meter(s.percent)}
       ${notes.length > 0 && html`<span class="note">${notes.join(' · ')}</span>`}
@@ -80,14 +80,13 @@ export function cards({ list, done, query }) {
 export const projectForm = (p) => html`
   ${topBar(p ? 'עריכת פרויקט' : 'פרויקט חדש', p?.name, p ? `#/p/${p.id}` : '#/')}
   <form data-form="project" class="form" novalidate>
-    ${field('שם הפרויקט', 'name', p?.name, html`maxlength="120" placeholder="למשל: שיפוץ דירה, חיפה"`)}
+    ${field('שם הפרויקט (חובה)', 'name', p?.name, html`maxlength="120" required placeholder="למשל: שיפוץ דירה, חיפה"`)}
     ${field('שם הלקוח', 'client_name', p?.client_name, html`maxlength="120"`)}
     <p class="muted">אפשר להשלים את השאר אחר כך. הסכומים ללא מע"מ.</p>
     ${field('סה״כ עלות הפרויקט ללקוח', 'price', plain(p?.price), MONEY)}
     ${field('תקציב לתשלומים (בעלי מקצוע)', 'budget_payments', plain(p?.budget_payments), MONEY)}
     ${field('תקציב לקניות (חומרים וציוד)', 'budget_purchases', plain(p?.budget_purchases), MONEY)}
     ${field('טלפון', 'client_phone', p?.client_phone, html`type="tel" dir="ltr"`)}
-    ${field('כתובת', 'address', p?.address)}
     ${alertLine}
     ${p && html`<button type="button" class="danger" data-do="delete-project">מחיקת הפרויקט</button>`}
     <div class="foot"><button class="main">${p ? 'שמירה' : 'יצירת הפרויקט'}</button></div>
@@ -103,7 +102,7 @@ export function project({ p, tab, items }) {
   return html`
     <header class="top">
       <div class="bar"><a class="icon" href="${done ? '#/done' : '#/'}" aria-label="חזרה לפרויקטים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
-        <div class="grow"><h1>${p.name}</h1><p>${p.client_name}</p></div><a class="quiet" href="#/p/${p.id}/edit">עריכה</a></div>
+        <div class="grow"><h1>${p.name}</h1>${p.client_name && html`<p>${p.client_name}</p>`}</div><a class="quiet" href="#/p/${p.id}/edit">עריכה</a></div>
       <div class="summary">
         <div class="row"><span>${done ? 'רווח סופי' : 'נשאר לגבות'}</span><b class="big">${money(done ? s.profit : s.left)}</b></div>
         ${meter(s.percent)}
