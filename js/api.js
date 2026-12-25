@@ -1,6 +1,6 @@
 /* The only file that talks to Supabase. */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225180748';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225183744';
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -25,10 +25,10 @@ export const projects = {
   remove: (id) => run(db.from('projects').delete().eq('id', id))
 };
 
-function childTable(table, order) {
+function childTable(table, order, columns = '*') {
   return {
     list: (projectId) => {
-      let q = db.from(table).select('*').eq('project_id', projectId);
+      let q = db.from(table).select(columns).eq('project_id', projectId);
       for (const column of order) q = q.order(column, { ascending: false });
       return run(q);
     },
@@ -38,7 +38,16 @@ function childTable(table, order) {
   };
 }
 
-export const transactions = childTable('transactions', ['occurred_on', 'created_at']);
+export const transactions = childTable('transactions', ['occurred_on', 'created_at'], '*, payouts(id, amount, paid_on, created_at)');
+
+/* The payment and what was already transferred are saved together or not at all. */
+export const recordPayment = (projectId, row, transferred) => run(db.rpc('record_payment', {
+  p_project_id: projectId, p_party: row.party, p_trade: row.trade, p_note: row.note, p_amount: row.amount, p_date: row.occurred_on, p_transferred: transferred
+}));
+export const payouts = {
+  create: (row) => run(db.from('payouts').insert(row).select('id').single()),
+  remove: (id) => run(db.from('payouts').delete().eq('id', id))
+};
 export const additions = childTable('additions', ['created_at']);
 
 /* Professionals already paid before, most recent first, with their trade. */

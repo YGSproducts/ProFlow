@@ -27,21 +27,27 @@ const budgetLine = (budget, used) => ({ budget, used, set: budget > 0, percent: 
 export function summary(p) {
   const total = round2(+p.price + +p.added);
   const cost = round2(+p.paid + +p.spent);
-  const received = +p.received;
+  const received = +p.received, owed = round2(+p.paid - +p.paid_out);   // agreed with professionals, not transferred yet
   const payments = budgetLine(+p.budget_payments, +p.paid), purchases = budgetLine(+p.budget_purchases, +p.spent);
   /* Until the project ends, unspent budget still counts as a cost, so the profit is not shown too high. */
   const expectedCost = p.completed_at ? cost : round2(Math.max(payments.budget, payments.used) + Math.max(purchases.budget, purchases.used));
   return {
     expectedCost, expectedProfit: round2(total - expectedCost),
-    total, cost, received,
+    total, cost, received, owed,
     left: round2(total - received),
     payments, purchases,
     whole: payments.set && purchases.set ? budgetLine(round2(payments.budget + purchases.budget), cost) : budgetLine(0, cost),
     overrun: round2(payments.over + purchases.over),
-    balance: round2(received - cost),
+    balance: round2(received - +p.paid_out - +p.spent),
     profit: round2(total - cost),
     percent: total > 0 ? Math.min(100, Math.max(0, received / total * 100)) : 0
   };
+}
+
+/* A payment has an agreed amount, and the money may be transferred in parts. */
+export function transferState(payment) {
+  const sent = round2((payment.payouts ?? []).reduce((sum, x) => sum + +x.amount, 0)), left = round2(+payment.amount - sent);
+  return { sent, left, status: sent === 0 ? 'none' : left > 0 ? 'part' : 'full' };
 }
 
 /* The isolate marks keep the minus and the shekel sign in place inside Hebrew text. */

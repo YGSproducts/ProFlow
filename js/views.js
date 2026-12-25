@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225180748';
+import { summary, money, shortDate, groupDigits, transferState, VAT_RATE } from './logic.js?v=20261225183744';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +19,7 @@ const topBar = (title, sub, back, action) => html`
     <div class="grow"><h1>${title}</h1>${sub && html`<p>${sub}</p>`}</div>${action}
   </header>`;
 
-const trash = (action, label) => html`<button class="icon" data-do="${action}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>`;
+const trash = (action, label, id = '') => html`<button class="icon" data-do="${action}" data-id="${id}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>`;
 
 const field = (label, name, value = '', attrs = html``) => html`
   <label class="field">${label}<input name="${name}" value="${value ?? ''}" ${attrs}></label>`;
@@ -142,13 +142,17 @@ export function project({ p, tab, items, filter }) {
 
 function moneyTab(p, s, items) {
   const byPro = new Map();
-  for (const t of items) if (t.kind === 'payment') byPro.set(t.party, (byPro.get(t.party) ?? 0) + +t.amount);
+  for (const t of items) if (t.kind === 'payment') {
+    const sum = byPro.get(t.party) ?? { agreed: 0, sent: 0 };
+    byPro.set(t.party, { agreed: sum.agreed + +t.amount, sent: sum.sent + transferState(t).sent });
+  }
   return html`
     ${profitBox(p, s)}
     <h2>כמה יצא מהתקציב</h2>
     <div class="box">
       ${spent('סה״כ', s.whole, 'whole')}
       ${spent('בעלי מקצוע', s.payments)}
+      ${s.owed > 0 && html`<p class="note">מתוכם ${money(s.owed)} עוד לא הועברו.</p>`}
       ${spent('קניות', s.purchases)}
     </div>
     <h2>כמה הלקוח משלם</h2>
@@ -158,7 +162,7 @@ function moneyTab(p, s, items) {
       ${line('סה״כ', money(s.total))}
     </dl>
     <dl class="box">${line('מה שהתקבל פחות מה שיצא', money(s.balance), s.balance < 0 ? 'bad' : '')}</dl>
-    ${byPro.size > 0 && html`<h2>שולם לבעלי מקצוע</h2><dl class="box">${[...byPro].map(([name, sum]) => line(name, money(sum)))}</dl>`}
+    ${byPro.size > 0 && html`<h2>הועבר לבעלי מקצוע</h2><dl class="box">${[...byPro].map(([name, x]) => line(name, x.sent < x.agreed ? html`${money(x.sent)} <span class="muted">מתוך ${money(x.agreed)}</span>` : money(x.sent)))}</dl>`}
     <button class="line" data-do="toggle-done">${p.completed_at ? 'פתיחת הפרויקט מחדש' : 'סיום הפרויקט'}</button>`;
 }
 
@@ -173,13 +177,53 @@ const entriesTab = (data, filter) => html`
     html`<button data-do="filter" data-kind="${key}" aria-pressed="${String(key === filter)}">${label}</button>`)}</div>
   <div class="stack" id="entries">${entryRows(data, filter)}</div>`;
 
+const TRANSFER = { none: 'עוד לא הועבר', part: 'הועבר חלק', full: 'הועבר במלואו' };
+
+function paymentRow(p, x) {
+  const t = transferState(x), page = `#/p/${p.id}/t/${x.id}`;
+  return html`
+    <div class="box pad">
+      <a class="row plain" href="${page}"><span>${x.party}<small class="block">${[KINDS.payment.label, x.trade, shortDate(x.date), x.note].filter(Boolean).join(' · ')}</small></span><span class="side"><b>${money(-x.amount, true)}</b><span class="edit">עריכה</span></span></a>
+      ${t.status === 'full' ? html`<span class="good small">${TRANSFER.full}</span>` : html`<div class="row"><span class="note">${TRANSFER[t.status]}${t.status === 'part' && html`<br>${money(t.sent, true)}, נשאר ${money(t.left, true)}`}</span><a class="dark" href="${page}/transfer">רישום העברה</a></div>`}
+    </div>`;
+}
+
+/* Shown above the form when editing a payment. */
+function transfers(p, row) {
+  const t = transferState(row), list = [...row.payouts].sort((a, b) => a.paid_on.localeCompare(b.paid_on) || a.created_at.localeCompare(b.created_at));
+  return html`
+    <section class="transfers">
+      <div class="row"><h2>${TRANSFER[t.status]}</h2><span><b>${money(t.sent, true)}</b> <span class="muted">מתוך ${money(row.amount, true)}</span></span></div>
+      ${meter(t.sent / row.amount * 100)}
+      ${list.map((x) => html`<div class="row"><span>${shortDate(x.paid_on)}</span><span class="row"><b>${money(x.amount, true)}</b>${trash('delete-transfer', `מחיקת ההעברה מ-${shortDate(x.paid_on)}`, x.id)}</span></div>`)}
+      ${t.left > 0 && html`<a class="dark" href="#/p/${p.id}/t/${row.id}/transfer">רישום העברה, נשאר ${money(t.left, true)}</a>`}
+    </section>`;
+}
+
+export function transferForm({ p, row, date }) {
+  const t = transferState(row);
+  return html`
+    ${topBar('רישום העברה', `${row.party} · ${p.name}`, `#/p/${p.id}/t/${row.id}`)}
+    <form data-form="transfer" class="form" novalidate>
+      <p>סוכם על ${money(row.amount, true)}, הועבר ${money(t.sent, true)}, <b>נשאר ${money(t.left, true)}</b>.</p>
+      <label class="field">כמה הועבר עכשיו? (ללא מע"מ)<input class="amount" name="amount" value="${plain(t.left)}" ${MONEY}></label>
+      <p class="muted">מופיע כל מה שנשאר. אם הועבר רק חלק, משנים את הסכום.</p>
+      ${field('תאריך ההעברה', 'paid_on', date, html`type="date"`)}
+      ${alertLine}
+      <div class="foot"><button class="main">שמירה</button></div>
+    </form>`;
+}
+
 export function entryRows({ p, items }, filter) {
   const rows = items.filter((x) => filter === 'all' || x.kind === filter);
   if (!rows.length) return html`<p class="muted">${items.length ? 'אין רישומים מהסוג הזה.' : 'עוד אין רישומים בפרויקט.'}</p>`;
   const sum = rows.reduce((total, x) => total + +(x.amount ?? 0), 0);
+  const sent = rows.reduce((total, x) => total + transferState(x).sent, 0);
   return html`
     <p class="row muted"><span>${rows.length === 1 ? 'רישום אחד' : `${rows.length} רישומים`}</span>${filter !== 'all' && html`<span>סה״כ ${money(sum, true)}</span>`}</p>
+    ${filter === 'payment' && html`<p class="row small"><span>הועבר ${money(sent, true)}</span><span class="${sum > sent ? 'note' : 'muted'}">נשאר להעביר ${money(sum - sent, true)}</span></p>`}
     ${rows.map((x) => {
+      if (x.kind === 'payment') return paymentRow(p, x);
       const isAddition = x.kind === 'addition';
       const title = isAddition ? x.description : x.party || 'תשלום מהלקוח';
       const status = isAddition && (x.approved_at ? 'מאושרת' : x.amount === null ? 'חסר מחיר' : 'ממתינה לאישור');
@@ -207,11 +251,16 @@ export function entryForm({ p, kind, row, people, date, back }) {
   const isAddition = kind === 'addition';
   return html`
     ${topBar(row ? 'עריכת רישום' : 'רישום חדש', p.name, back, row && trash('delete-entry', 'מחיקת הרישום'))}
+    ${kind === 'payment' && row && transfers(p, row)}
     <form data-form="entry" class="form" novalidate>
       ${row ? html`<p class="kind">${KINDS[kind].label}</p>` : html`<div class="kinds" role="group" aria-label="סוג הרישום">
         ${Object.entries(KINDS).map(([key, k]) => html`<a href="#/p/${p.id}/entry/${key}" data-replace ${key === kind && html`aria-current="true"`}>${k.label}</a>`)}</div>`}
       ${isAddition && html`<label class="field">מה הלקוח ביקש?<input name="description" maxlength="300" value="${row?.description ?? ''}"></label>`}
-      <label class="field">${isAddition ? 'מחיר ליחידה ללא מע"מ (אפשר להשאיר ריק)' : 'סכום ללא מע"מ'}<input class="amount" name="amount" value="${plain(isAddition ? row?.unit_price : row?.amount)}" ${MONEY}></label>
+      <label class="field">${isAddition ? 'מחיר ליחידה ללא מע"מ (אפשר להשאיר ריק)' : kind === 'payment' ? 'כמה סוכם לשלם? (ללא מע"מ)' : 'סכום ללא מע"מ'}<input class="amount" name="amount" value="${plain(isAddition ? row?.unit_price : row?.amount)}" ${MONEY}></label>
+      ${kind === 'payment' && !row && html`<fieldset class="choice"><legend>הכסף כבר הועבר?</legend>
+        ${[['none', 'עוד לא'], ['part', 'חלק'], ['full', 'הכול']].map(([value, label]) => html`<label><input type="radio" name="transferred" value="${value}"><span>${label}</span></label>`)}
+      </fieldset>
+      <label class="field" id="part" hidden>כמה הועבר עד עכשיו?<input name="part" ${MONEY}></label>`}
       ${isAddition && field('כמות', 'quantity', row ? String(+row.quantity) : '1', html`inputmode="decimal"`)}
       ${(isAddition || kind === 'receipt') && html`<div class="field"><span id="gross-label">${isAddition ? 'סה״כ' : 'סכום'} כולל מע"מ (${VAT_RATE}%), לתצוגה בלבד</span><output class="readonly" id="gross" aria-labelledby="gross-label"></output></div>`}
       ${KINDS[kind].who && field(KINDS[kind].who, 'party', row?.party, html`maxlength="120"`)}

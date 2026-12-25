@@ -102,3 +102,10 @@ dialog h2 { margin: 0 0 8px; font-size: 19px; overflow-wrap: anywhere; } dialog 
 .answers .dark { background: var(--ink); color: #FFF; } .answers .delete { background: var(--bad); border-color: var(--bad); color: #FFF; }
 .profit { background: #DCE3E7; border-radius: 14px; padding: 14px 16px; display: grid; gap: 4px; font-weight: 500; }
 .profit b { font-size: 26px; font-weight: 700; } .profit small { font-weight: 400; color: #45545F; } .profit .note { color: var(--warn); }
+.block { display: block; font-weight: 400; } .field[hidden] { display: none; }
+.choice { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .choice legend { padding: 0 0 6px; font-weight: 500; }
+.choice label { position: relative; display: grid; cursor: pointer; } .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice span { min-height: 50px; display: grid; place-items: center; border: 1px solid var(--edge); border-radius: 10px; background: var(--paper); font-weight: 500; }
+.choice :checked + span { background: var(--ink); border-color: var(--ink); color: #FFF; } .choice :focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.transfers { margin: 16px var(--side) 0; padding: 14px 16px; background: var(--paper); border-radius: 14px; display: grid; gap: 10px; } .transfers h2 { margin: 0; }
+.transfers .icon { border: 0; background: none; margin-inline-end: -10px; } .transfers .icon svg { stroke-width: 1.8; }

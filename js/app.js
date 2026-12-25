@@ -1,7 +1,7 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225180748';
-import * as view from './views.js?v=20261225180748';
-import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225180748';
+import * as api from './api.js?v=20261225183744';
+import * as view from './views.js?v=20261225183744';
+import { groupDigits, parseMoney, transferState, withVat, money, today, summary } from './logic.js?v=20261225183744';
 
 const root = document.getElementById('app');
 let lastTab = 'money';                       // where the user came from, to return there
@@ -19,10 +19,10 @@ const go = (hash, replace) => {
 async function route() {
   const mine = ++turn;                       // a slower, older screen must not cover a newer one
   if (!user) { screen = null; return show(gate === 'lost' ? view.lost() : view.login()); }
-  const [, page = '', id, sub, key] = location.hash.split('/');
+  const [, page = '', id, sub, key, extra] = location.hash.split('/');
   show(view.loading());
   try {
-    const next = await load(page, id, sub, key);
+    const next = await load(page, id, sub, key, extra);
     if (mine !== turn) return;
     screen = next;
     show(next.markup);
@@ -35,14 +35,14 @@ async function route() {
   }
 }
 
-async function load(page, id, sub, key) {
+async function load(page, id, sub, key, extra) {
   if (page === 'new') return { markup: view.projectForm(null) };
   if (page === 'settings') return { markup: view.settingsPage({ email: user.email, noAccount: user.is_anonymous }) };
   if (page === 'p') {
     const p = await api.projects.get(id);
     if (!p) return { markup: view.failure('הפרויקט לא נמצא.') };
     if (sub === 'edit') return { p, markup: view.projectForm(p) };
-    if (sub === 'entry' || sub === 't' || sub === 'a') return entryScreen(p, sub, key);
+    if (sub === 'entry' || sub === 't' || sub === 'a') return entryScreen(p, sub, key, extra);
     const tab = sub === 'additions' || sub === 'entries' ? sub : 'money';
     const items = tab === 'entries' ? await allEntries(p.id) : await api[tab === 'money' ? 'transactions' : 'additions'].list(p.id);
     lastTab = tab;
@@ -63,12 +63,13 @@ const tabHash = (p, tab) => `#/p/${p.id}${tab === 'money' ? '' : `/${tab}`}`;
 /* After saving or deleting, show the list that holds the entry. */
 const listHash = ({ p, kind, row }) => tabHash(p, row && lastTab !== 'money' ? lastTab : kind === 'addition' ? 'additions' : 'entries');
 
-async function entryScreen(p, sub, key) {
+async function entryScreen(p, sub, key, extra) {
   let row = null, kind = sub === 'entry' && view.KINDS[key] ? key : 'expense';
   if (sub !== 'entry') {
     row = (await api[sub === 'a' ? 'additions' : 'transactions'].list(p.id)).find((x) => x.id === key);
     if (!row) return { markup: view.failure('הרישום לא נמצא.') };
     kind = sub === 'a' ? 'addition' : row.kind;
+    if (kind === 'payment' && extra === 'transfer') return { p, kind, row, markup: view.transferForm({ p, row, date: today() }) };
   }
   const people = kind === 'payment' && !row ? await api.knownProfessionals() : [];
   return { p, kind, row, markup: view.entryForm({ p, kind, row, people, date: today(), back: tabHash(p, lastTab) }) };
@@ -116,10 +117,25 @@ const submit = {
     need(kind === 'receipt' || party, `חסר: ${view.KINDS[kind].who}.`);
     need(f.occurred_on, 'צריך לבחור תאריך.');
     const data = { party, trade: (f.trade ?? '').trim(), note: f.note.trim(), amount: net, occurred_on: f.occurred_on };
-    await (row ? api.transactions.update(row.id, data) : api.transactions.create({ ...data, kind, project_id: p.id }));
+    if (kind === 'payment' && row) need(net >= transferState(row).sent, `כבר הועברו ${money(transferState(row).sent, true)}. הסכום שסוכם לא יכול להיות נמוך מזה.`);
+    if (kind === 'payment' && !row) {
+      need(f.transferred, 'צריך לבחור אם הכסף כבר הועבר.');
+      const sent = f.transferred === 'full' ? net : f.transferred === 'none' ? 0 : readMoney(f.part, 'כמה הועבר');
+      need(f.transferred !== 'part' || sent > 0, 'צריך להזין כמה הועבר.');
+      need(sent <= net, 'הסכום שהועבר גבוה מהסכום שסוכם.');
+      await api.recordPayment(p.id, data, sent);
+    } else await (row ? api.transactions.update(row.id, data) : api.transactions.create({ ...data, kind, project_id: p.id }));
     if (filter.kind !== 'all') filter.kind = kind;   // so the entry just saved is visible
     go(listHash(screen), true);
   },
+  async transfer(f) {
+    const { row } = screen, amount = readMoney(f.amount, 'כמה הועבר'), { left } = transferState(row);
+    need(amount > 0, 'צריך להזין כמה הועבר.');
+    need(amount <= left, `נשאר להעביר רק ${money(left, true)}. אם סוכם על יותר, מעדכנים קודם את הסכום שסוכם.`);
+    need(f.paid_on, 'צריך לבחור תאריך.');
+    await api.payouts.create({ transaction_id: row.id, amount, paid_on: f.paid_on });
+    go(listHash(screen), true);
+  }
 };
 
 root.addEventListener('submit', async (event) => {
@@ -160,6 +176,7 @@ const act = {
     const { p } = screen, s = summary(p), open = [];
     if (!p.completed_at) {
       if (s.left > 0) open.push(`נשאר לגבות ${money(s.left)}`);
+      if (s.owed > 0) open.push(`נשאר להעביר לבעלי מקצוע ${money(s.owed)}`);
       if (p.open_additions > 0) open.push(`תוספות שלא אושרו: ${p.open_additions}`);
       if (!await ask({ title: 'לסיים את הפרויקט?', lines: [...open, 'אפשר לפתוח אותו מחדש בכל רגע.'], yes: 'סיום' })) return;
     }
@@ -170,6 +187,10 @@ const act = {
     const { p } = screen;
     if (!await ask({ title: 'האם אתה בטוח שאתה רוצה למחוק את הפרויקט?', lines: [`"${p.name}" יימחק עם כל הרישומים שלו. אי אפשר לשחזר.`], yes: 'מחיקה', danger: true })) return;
     await api.projects.remove(p.id); go('#/', true);
+  },
+  'delete-transfer': async (b) => {
+    if (!await ask({ title: 'האם אתה בטוח שאתה רוצה למחוק את ההעברה?', lines: ['הסכום יחזור להופיע כסכום שעוד לא הועבר.'], yes: 'מחיקה', danger: true })) return;
+    await api.payouts.remove(b.dataset.id); await route();
   },
   'delete-entry': async () => {
     if (!await ask({ title: 'האם אתה בטוח שאתה רוצה למחוק את הרישום?', lines: ['אי אפשר לשחזר.'], yes: 'מחיקה', danger: true })) return;
@@ -218,6 +239,7 @@ function groupField(input) {
   input.setSelectionRange(at, at);
 }
 root.addEventListener('input', (event) => {
+  if (event.target.name === 'transferred') document.getElementById('part').hidden = event.target.value !== 'part';
   if ('money' in event.target.dataset) groupField(event.target);
   showGross();
   if (event.target.dataset.input === 'search') {

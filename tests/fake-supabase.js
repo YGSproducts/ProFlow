@@ -1,8 +1,9 @@
 // Stand-in for the Supabase library, used only by tests/ui.test.cjs.
-const T = { projects: [], transactions: [], additions: [], settings: [] };
+const T = { projects: [], transactions: [], additions: [], payouts: [] };
 let user = null, cb, n = 0;
 const sum = (t, id, f) => T[t].filter((r) => r.project_id === id && f(r)).reduce((a, r) => a + +r.amount, 0);
-const rows = (t) => t !== 'project_totals' ? T[t] : T.projects.map((p) => ({ ...p, added: sum('additions', p.id, (r) => r.approved_at), open_additions: T.additions.filter((r) => r.project_id === p.id && !r.approved_at).length, received: sum('transactions', p.id, (r) => r.kind === 'receipt'), paid: sum('transactions', p.id, (r) => r.kind === 'payment'), spent: sum('transactions', p.id, (r) => r.kind === 'expense') }));
+const out = (id) => T.payouts.filter((x) => x.transaction_id === id);
+const rows = (t) => t === 'transactions' ? T[t].map((r) => ({ ...r, payouts: out(r.id) })) : t !== 'project_totals' ? T[t] : T.projects.map((p) => ({ ...p, added: sum('additions', p.id, (r) => r.approved_at), open_additions: T.additions.filter((r) => r.project_id === p.id && !r.approved_at).length, received: sum('transactions', p.id, (r) => r.kind === 'receipt'), paid: sum('transactions', p.id, (r) => r.kind === 'payment'), paid_out: T.transactions.filter((r) => r.project_id === p.id).flatMap((r) => out(r.id)).reduce((a, r) => a + +r.amount, 0), spent: sum('transactions', p.id, (r) => r.kind === 'expense') }));
 const amount = (t, r) => t === 'additions' ? { ...r, amount: r.unit_price ? r.unit_price * r.quantity : null } : r;
 class Q {
   constructor(t) { this.t = t; this.f = []; this.op = 'select'; this.o = []; }
@@ -22,7 +23,12 @@ class Q {
     res({ data: this.one ? d[0] ?? null : d, error: null });
   }
 }
-export const createClient = () => ({ from: (t) => new Q(t), auth: {
+async function rpc(_name, a) {
+  const { data } = await new Q('transactions').insert({ project_id: a.p_project_id, kind: 'payment', party: a.p_party, trade: a.p_trade, note: a.p_note, amount: a.p_amount, occurred_on: a.p_date }).single();
+  if (a.p_transferred > 0) await new Q('payouts').insert({ transaction_id: data.id, amount: a.p_transferred, paid_on: a.p_date });
+  return { data: data.id, error: null };
+}
+export const createClient = () => ({ rpc, from: (t) => new Q(t), auth: {
   onAuthStateChange(f) { cb = f; setTimeout(() => f('INITIAL_SESSION', null)); },
   async signInWithPassword({ email, password }) { if (password !== 'ok') return { data: null, error: { status: 400 } }; user = { id: 'u', email }; cb('SIGNED_IN', { user }); return { data: {}, error: null }; },
   async signInAnonymously() { if (window.noAnonymous) return { data: null, error: { status: 422 } }; user = { id: 'anon', email: '', is_anonymous: true }; cb('SIGNED_IN', { user }); return { data: {}, error: null }; },
