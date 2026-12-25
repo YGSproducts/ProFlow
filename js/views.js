@@ -40,7 +40,7 @@ export const login = () => html`
 
 function card(p) {
   const s = summary(p), notes = [];
-  if (!p.completed_at && s.overBudget) notes.push(`חריגה של ${money(-s.budgetLeft)} מהתקציב`);
+  if (!p.completed_at && s.overrun > 0) notes.push(`חריגה של ${money(s.overrun)} מהתקציב`);
   if (p.open_additions > 0) notes.push(p.open_additions === 1 ? 'תוספת אחת לטיפול' : `${p.open_additions} תוספות לטיפול`);
   return html`
     <a class="card" href="#/p/${p.id}">
@@ -83,8 +83,9 @@ export const projectForm = (p) => html`
     ${field('שם הפרויקט', 'name', p?.name, html`maxlength="120" placeholder="למשל: שיפוץ דירה, חיפה"`)}
     ${field('שם הלקוח', 'client_name', p?.client_name, html`maxlength="120"`)}
     <p class="muted">אפשר להשלים את השאר אחר כך. הסכומים ללא מע"מ.</p>
-    ${field('מחיר ללקוח', 'price', plain(p?.price), MONEY)}
-    ${field('תקציב עלויות', 'budget', plain(p?.budget), MONEY)}
+    ${field('סה״כ עלות הפרויקט ללקוח', 'price', plain(p?.price), MONEY)}
+    ${field('תקציב לתשלומים (בעלי מקצוע)', 'budget_payments', plain(p?.budget_payments), MONEY)}
+    ${field('תקציב לקניות (חומרים וציוד)', 'budget_purchases', plain(p?.budget_purchases), MONEY)}
     ${field('טלפון', 'client_phone', p?.client_phone, html`type="tel" dir="ltr"`)}
     ${field('כתובת', 'address', p?.address)}
     ${alertLine}
@@ -93,6 +94,9 @@ export const projectForm = (p) => html`
   </form>`;
 
 const line = (label, value, cls = '') => html`<div class="row"><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
+
+const budgetRow = (name, b) => !b.set ? line(`תקציב ל${name}`, 'לא הוגדר')
+  : b.over > 0 ? line(`חריגה בתקציב ה${name}`, money(b.over), 'bad') : line(`נותר ל${name}`, money(b.left));
 
 export function project({ p, tab, items }) {
   const s = summary(p), done = !!p.completed_at;
@@ -119,10 +123,11 @@ function moneyTab(p, s, items) {
   for (const t of items) if (t.kind === 'payment') byPro.set(t.party, (byPro.get(t.party) ?? 0) + +t.amount);
   return html`
     <dl class="box">
-      ${line('מחיר מקורי', money(p.price))}
+      ${line('עלות הפרויקט ללקוח', money(p.price))}
       ${line('תוספות מאושרות', money(p.added), 'end')}
       ${line('עלות עד עכשיו', money(s.cost))}
-      ${s.hasBudget ? line(s.overBudget ? 'חריגה מהתקציב' : 'נותר בתקציב', money(Math.abs(s.budgetLeft)), s.overBudget ? 'bad' : '') : line('תקציב עלויות', 'לא הוגדר')}
+      ${budgetRow('תשלומים', s.payments)}
+      ${budgetRow('קניות', s.purchases)}
       ${line('מאזן נוכחי', money(s.balance))}
     </dl>
     ${byPro.size > 0 && html`<h2>שולם לבעלי מקצוע</h2><dl class="box">${[...byPro].map(([name, sum]) => line(name, money(sum)))}</dl>`}

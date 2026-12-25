@@ -78,7 +78,8 @@ const submit = {
     need(f.name.trim() && f.client_name.trim(), 'צריך למלא שם פרויקט ושם לקוח.');
     const row = {
       name: f.name.trim(), client_name: f.client_name.trim(), client_phone: f.client_phone.trim(), address: f.address.trim(),
-      price: readMoney(f.price, 'מחיר ללקוח') ?? 0, budget: readMoney(f.budget, 'תקציב עלויות') ?? 0
+      price: readMoney(f.price, 'עלות הפרויקט ללקוח') ?? 0,
+      budget_payments: readMoney(f.budget_payments, 'תקציב לתשלומים') ?? 0, budget_purchases: readMoney(f.budget_purchases, 'תקציב לקניות') ?? 0
     };
     const { id } = screen.p ? await api.projects.update(screen.p.id, row) : await api.projects.create(row);
     go(`#/p/${id}`, true);

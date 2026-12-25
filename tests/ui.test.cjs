@@ -16,14 +16,14 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   await page.locator('[name=email]').fill('demo@example.com'); await page.locator('[name=password]').fill('no'); await tap('כניסה'); await see('המייל או הסיסמה לא נכונים'); await shot('1-login');
   await page.locator('[name=password]').fill('ok'); await tap('כניסה'); await see('עוד אין פרויקטים');
   await link('פרויקט חדש'); await tap('יצירת הפרויקט'); await see('צריך למלא שם פרויקט');
-  await page.locator('[name=name]').fill('שיפוץ <b>דירה</b>, רמת גן'); await page.locator('[name=client_name]').fill('לקוח לדוגמה'); await page.locator('[name=price]').fill('86,000'); await page.locator('[name=budget]').fill('30000'); await tap('יצירת הפרויקט'); await see('עוד לא נרשמו');
+  await page.locator('[name=name]').fill('שיפוץ <b>דירה</b>, רמת גן'); await page.locator('[name=client_name]').fill('לקוח לדוגמה'); await page.locator('[name=price]').fill('86,000'); await page.locator('[name=budget_payments]').fill('29000'); await page.locator('[name=budget_purchases]').fill('5000'); if (out) await page.screenshot({ path: path.join(out, '0-new.png') }); await tap('יצירת הפרויקט'); await see('עוד לא נרשמו');
   assert.ok((await text()).includes('<b>דירה</b>'), 'names are shown as typed, not run as code');
   await page.locator('.foot .main').click(); await tap('שמירה'); await see('צריך להזין סכום.');
   await page.locator('[name=amount]').fill('1180'); await see(/לפני מע"מ: .*1,000/); await tap('שמירה'); await see('חסר: ספק או חנות');
   await page.locator('[name=party]').fill('חנות קרמיקה'); await page.evaluate(() => { window.failNext = true; }); await tap('שמירה'); await see('השמירה נכשלה'); assert.equal(await page.locator('[name=party]').inputValue(), 'חנות קרמיקה'); await shot('2-entry');
   await tap('שמירה'); await see('חנות קרמיקה'); assert.match(await text(), /−1,000 ₪/);
   await entry('תקבול מלקוח', '55000'); await entry('תשלום לבעל מקצוע', '31000', { party: 'חשמלאי', trade: 'חשמל' });
-  await see('חריגה מהתקציב'); let t = await text(); assert.match(t, /31,000 ₪/); assert.match(t, /2,000 ₪/); assert.match(t, /23,000 ₪/); await shot('3-money');
+  await see('חריגה בתקציב התשלומים'); await see('נותר לקניות'); let t = await text(); assert.match(t, /31,000 ₪/); assert.match(t, /2,000 ₪/); assert.match(t, /4,000 ₪/); assert.match(t, /23,000 ₪/); await shot('3-money');
   await page.locator('.foot .main').click(); await link('תשלום לבעל מקצוע'); await tap('חשמלאי'); assert.equal(await page.locator('[name=trade]').inputValue(), 'חשמל'); await page.goBack(); await page.locator('.tabs').waitFor();
   await link(/^תוספות/); await see('אין תוספות'); await entry(null, '1200', { description: 'הזזת נקודת חשמל', quantity: '2' }); await entry(null, '', { description: 'ארון אמבטיה' }); await see('חסר מחיר'); await shot('4-additions');
   assert.match(await text(), /מתוך .86,000/); await tap('הלקוח אישר'); await see('אושרה ונוספה למחיר'); assert.match(await text(), /מתוך .88,400/);

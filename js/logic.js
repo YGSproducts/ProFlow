@@ -11,16 +11,19 @@ export function parseMoney(text) {
 
 export const toNet = (gross, vatRate) => round2(gross / (1 + vatRate / 100));
 
+/* A budget of 0 means "not set", so it is never reported as exceeded. */
+const budgetLine = (budget, used) => ({ set: budget > 0, left: round2(budget - used), over: budget > 0 ? round2(Math.max(0, used - budget)) : 0 });
+
 export function summary(p) {
   const total = round2(+p.price + +p.added);
   const cost = round2(+p.paid + +p.spent);
   const received = +p.received;
+  const payments = budgetLine(+p.budget_payments, +p.paid), purchases = budgetLine(+p.budget_purchases, +p.spent);
   return {
     total, cost, received,
     left: round2(total - received),
-    budgetLeft: round2(+p.budget - cost),
-    hasBudget: +p.budget > 0,
-    overBudget: +p.budget > 0 && cost > +p.budget,
+    payments, purchases,
+    overrun: round2(payments.over + purchases.over),
     balance: round2(received - cost),
     profit: round2(total - cost),
     percent: total > 0 ? Math.min(100, Math.max(0, received / total * 100)) : 0

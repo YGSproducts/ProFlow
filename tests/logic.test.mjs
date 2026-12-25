@@ -8,9 +8,9 @@ test('amounts', () => {
 });
 test('VAT', () => { assert.equal(toNet(1180, 18), 1000); assert.equal(toNet(100, 18), 84.75); assert.equal(toNet(100, 0), 100); });
 test('project summary', () => {
-  const s = summary({ price: '86000', added: '4250', budget: '58000', received: '55000', paid: '17300', spent: '14700' });
-  assert.deepEqual([s.total, s.left, s.cost, s.budgetLeft, s.balance, s.profit, s.overBudget], [90250, 35250, 32000, 26000, 23000, 58250, false]);
-  const o = summary({ price: 0, added: 0, budget: 0, received: 0, paid: 5, spent: 0 });
-  assert.equal(o.percent, 0); assert.equal(o.overBudget, false);
+  const s = summary({ price: '86000', added: '4250', budget_payments: '20000', budget_purchases: '10000', received: '55000', paid: '17300', spent: '14700' });
+  assert.deepEqual([s.total, s.left, s.cost, s.payments.left, s.purchases.over, s.overrun, s.balance, s.profit], [90250, 35250, 32000, 2700, 4700, 4700, 23000, 58250]);
+  const o = summary({ price: 0, added: 0, budget_payments: 0, budget_purchases: 0, received: 0, paid: 5, spent: 0 });
+  assert.equal(o.percent, 0); assert.equal(o.overrun, 0);
 });
 test('display', () => { assert.match(money(-11240), /−11,240 ₪/); assert.match(money(84.75, true), /84\.75/); assert.equal(shortDate('2026-12-05'), '5.12.26'); assert.equal(today(new Date(2026, 0, 3)), '2026-01-03'); });
