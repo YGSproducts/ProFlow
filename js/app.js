@@ -1,7 +1,7 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225165346';
-import * as view from './views.js?v=20261225165346';
-import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225165346';
+import * as api from './api.js?v=20261225165412';
+import * as view from './views.js?v=20261225165412';
+import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225165412';
 
 const root = document.getElementById('app');
 let user = null, screen = null, turn = 0;
@@ -162,7 +162,10 @@ root.addEventListener('click', async (event) => {
 /* ---------- Typing ---------- */
 function showGross() {
   const out = document.getElementById('gross');
-  if (out) out.textContent = money(withVat(parseMoney(root.querySelector('[name=amount]').value) || 0), true);
+  if (!out) return;
+  const form = root.querySelector('form'), net = parseMoney(form.amount.value);
+  const quantity = form.quantity ? parseMoney(form.quantity.value) ?? 1 : 1;
+  out.textContent = net && quantity ? money(withVat(net * quantity), true) : '—';
 }
 
 /* Adds the thousands commas while typing and keeps the cursor after the same digit. */
