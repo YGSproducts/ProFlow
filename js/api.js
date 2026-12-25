@@ -1,6 +1,6 @@
 /* The only file that talks to Supabase. */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225165138';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20261225165319';
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -48,11 +48,3 @@ export async function knownProfessionals() {
   for (const row of rows) if (!seen.has(row.party)) seen.set(row.party, row);
   return [...seen.values()].slice(0, 8);
 }
-
-export const settings = {
-  vatRate: async () => {
-    const row = await run(db.from('settings').select('vat_rate').maybeSingle());
-    return row ? +row.vat_rate : 18;
-  },
-  saveVatRate: (vat_rate, owner_id) => run(db.from('settings').upsert({ owner_id, vat_rate }))
-};

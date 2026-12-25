@@ -11,7 +11,7 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   const see = (t) => page.getByText(t).first().waitFor({ timeout: 3000 }), tap = (name) => page.getByRole('button', { name, exact: true }).click(), link = (name) => page.getByRole('link', { name }).first().click();
   const shot = async (n) => { const w = await page.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, n + ' overflows: ' + w); if (out) await page.screenshot({ path: path.join(out, n + '.png') }); };
   const text = () => page.locator('#app').innerText();
-  const entry = async (kind, amount, fields = {}, vat = false) => { await page.locator('.foot .main').click(); if (kind) await link(kind); await page.locator('[name=amount]').fill(amount); await page.locator('[name=with_vat]').setChecked(vat); for (const [k, v] of Object.entries(fields)) await page.locator(`#app [name=${k}]`).fill(v); await tap('שמירה'); await page.locator('.tabs').waitFor(); };
+  const entry = async (kind, amount, fields = {}) => { await page.locator('.foot .main').click(); if (kind) await link(kind); await page.locator('[name=amount]').fill(amount); for (const [k, v] of Object.entries(fields)) await page.locator(`#app [name=${k}]`).fill(v); await tap('שמירה'); await page.locator('.tabs').waitFor(); };
   await page.goto('http://localhost:' + server.address().port);
   await page.locator('[name=email]').fill('demo@example.com'); await page.locator('[name=password]').fill('no'); await tap('כניסה'); await see('המייל או הסיסמה לא נכונים'); await shot('1-login');
   await page.locator('[name=password]').fill('ok'); await tap('כניסה'); await see('עוד אין פרויקטים');
@@ -19,11 +19,11 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   await page.locator('[name=name]').fill('שיפוץ <b>דירה</b>, רמת גן'); await page.locator('[name=client_name]').fill('לקוח לדוגמה'); await page.locator('[name=price]').fill('86,000'); await page.locator('[name=budget_payments]').fill('29000'); await page.locator('[name=budget_purchases]').fill('5000'); if (out) await page.screenshot({ path: path.join(out, '0-new.png') }); await tap('יצירת הפרויקט'); await see('עוד לא נרשמו');
   assert.ok((await text()).includes('<b>דירה</b>'), 'names are shown as typed, not run as code');
   await page.locator('.foot .main').click(); await tap('שמירה'); await see('צריך להזין סכום.');
-  await page.locator('[name=amount]').fill('1180'); await see(/לפני מע"מ: .*1,000/); await tap('שמירה'); await see('חסר: ספק או חנות');
+  await page.locator('[name=amount]').fill('1000'); assert.equal(await page.locator('[type=checkbox]').count(), 0); await see('סכום ללא מע"מ'); await tap('שמירה'); await see('חסר: ספק או חנות');
   await page.locator('[name=party]').fill('חנות קרמיקה'); await page.evaluate(() => { window.failNext = true; }); await tap('שמירה'); await see('השמירה נכשלה'); assert.equal(await page.locator('[name=party]').inputValue(), 'חנות קרמיקה'); await shot('2-entry');
   await tap('שמירה'); await see('חנות קרמיקה'); assert.match(await text(), /−1,000 ₪/);
   await page.locator('.foot .main').click(); const amount = page.locator('[name=amount]'), val = () => amount.inputValue();
-  await amount.pressSequentially('1234567.50'); assert.equal(await val(), '1,234,567.50'); await see(/1,046,243\.64/);
+  await amount.pressSequentially('1234567.50'); assert.equal(await val(), '1,234,567.50');
   await amount.fill(''); await amount.pressSequentially('1000'); assert.equal(await val(), '1,000');
   await page.evaluate(() => document.querySelector('[name=amount]').setSelectionRange(1, 1)); await page.keyboard.type('5'); assert.equal(await val(), '15,000'); await page.keyboard.type('2'); assert.equal(await val(), '152,000');
   await page.keyboard.press('Backspace'); assert.equal(await val(), '15,000'); await shot('7-commas'); await page.goBack(); await page.locator('.tabs').waitFor();
@@ -40,7 +40,6 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   await page.locator('[type=search]').fill('חיפה'); await see('לא נמצא'); await page.locator('[type=search]').fill('רמת'); await page.locator('.card').click(); await page.locator('.tabs').waitFor();
   await tap('סיום הפרויקט'); await see('רווח סופי'); assert.match(ask, /33,400/); assert.match(ask, /תוספות שלא אושרו: 1/); assert.match(await text(), /57,400/); await shot('6-done');
   await link(/רמת גן/); await tap('פתיחת הפרויקט מחדש'); await see('נשאר לגבות');
-  await link('הגדרות'); await page.locator('[name=vat_rate]').fill('17'); await tap('שמירה'); await link(/רמת גן/); await page.locator('.foot .main').click(); await see('(17%)');
-  await page.goto(page.url().split('#')[0] + '#/settings'); await tap('יציאה מהחשבון'); await page.locator('[name=password]').waitFor();
+  await link('הגדרות'); await tap('יציאה מהחשבון'); await page.locator('[name=password]').waitFor();
   assert.deepEqual(errors, []); console.log('UI: all passed'); await browser.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

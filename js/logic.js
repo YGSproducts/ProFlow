@@ -17,8 +17,6 @@ export function groupDigits(text) {
   return dot < 0 ? grouped : `${grouped || '0'}.${clean.slice(dot + 1).replace(/\./g, '').slice(0, 2)}`;
 }
 
-export const toNet = (gross, vatRate) => round2(gross / (1 + vatRate / 100));
-
 /* A budget of 0 means "not set", so it is never reported as exceeded. */
 const budgetLine = (budget, used) => ({ set: budget > 0, left: round2(budget - used), over: budget > 0 ? round2(Math.max(0, used - budget)) : 0 });
 

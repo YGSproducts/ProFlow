@@ -72,8 +72,6 @@ input:not([type=checkbox]) { width: 100%; min-width: 0; height: 50px; padding: 0
 input[dir=ltr] { text-align: right; }
 ::placeholder { color: #66757F; opacity: 1; }
 input.amount { height: 64px; font-size: 30px; font-weight: 700; }
-.check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; font-weight: 500; }
-.check input { width: 24px; height: 24px; accent-color: var(--blue); margin: 0; } .check output { font-weight: 400; }
 .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .kinds a { min-height: 50px; display: grid; place-items: center; text-align: center; padding: 0 6px; border: 1px solid var(--edge); border-radius: 10px; background: var(--paper); font-size: 15px; font-weight: 500; }
 .kind { font-size: 18px; font-weight: 600; }

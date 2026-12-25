@@ -1,10 +1,10 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225165138';
-import * as view from './views.js?v=20261225165138';
-import { groupDigits, parseMoney, toNet, money, today, summary } from './logic.js?v=20261225165138';
+import * as api from './api.js?v=20261225165319';
+import * as view from './views.js?v=20261225165319';
+import { groupDigits, parseMoney, money, today, summary } from './logic.js?v=20261225165319';
 
 const root = document.getElementById('app');
-let user = null, vatRate = 18, screen = null, turn = 0;
+let user = null, screen = null, turn = 0;
 
 const show = (markup) => { root.innerHTML = markup.text; };
 const go = (hash, replace) => {
@@ -24,7 +24,6 @@ async function route() {
     screen = next;
     show(next.markup);
     scrollTo(0, 0);
-    showNet();
   } catch (error) {
     if (mine !== turn) return;
     console.error(error);
@@ -34,7 +33,7 @@ async function route() {
 
 async function load(page, id, sub, key) {
   if (page === 'new') return { markup: view.projectForm(null) };
-  if (page === 'settings') return { markup: view.settingsPage({ vatRate, email: user.email }) };
+  if (page === 'settings') return { markup: view.settingsPage({ email: user.email }) };
   if (page === 'p') {
     const p = await api.projects.get(id);
     if (!p) return { markup: view.failure('הפרויקט לא נמצא.') };
@@ -56,7 +55,7 @@ async function entryScreen(p, sub, key) {
     kind = sub === 'a' ? 'addition' : row.kind;
   }
   const people = kind === 'payment' && !row ? await api.knownProfessionals() : [];
-  return { p, kind, row, markup: view.entryForm({ p, kind, row, people, vatRate, date: today() }) };
+  return { p, kind, row, markup: view.entryForm({ p, kind, row, people, date: today() }) };
 }
 
 /* ---------- Forms ---------- */
@@ -86,8 +85,7 @@ const submit = {
   },
   async entry(f) {
     const { p, kind, row } = screen, isAddition = kind === 'addition';
-    const typed = readMoney(f.amount, isAddition ? 'מחיר ליחידה' : 'סכום');
-    const net = typed === null ? null : f.with_vat ? toNet(typed, vatRate) : typed;
+    const net = readMoney(f.amount, isAddition ? 'מחיר ליחידה' : 'סכום');
     need(isAddition || net > 0, 'צריך להזין סכום.');
     if (isAddition) {
       need(f.description.trim(), 'צריך לכתוב מה הלקוח ביקש.');
@@ -101,17 +99,10 @@ const submit = {
     const party = (f.party ?? '').trim();
     need(kind === 'receipt' || party, `חסר: ${view.KINDS[kind].who}.`);
     need(f.occurred_on, 'צריך לבחור תאריך.');
-    const data = { party, trade: (f.trade ?? '').trim(), note: f.note.trim(), amount: net, vat_rate: f.with_vat ? vatRate : null, occurred_on: f.occurred_on };
+    const data = { party, trade: (f.trade ?? '').trim(), note: f.note.trim(), amount: net, occurred_on: f.occurred_on };
     await (row ? api.transactions.update(row.id, data) : api.transactions.create({ ...data, kind, project_id: p.id }));
     go(`#/p/${p.id}`, true);
   },
-  async settings(f) {
-    const rate = parseMoney(f.vat_rate);
-    need(rate !== null && rate >= 0 && rate <= 100, 'צריך להזין מספר בין 0 ל-100.');
-    await api.settings.saveVatRate(rate, user.id);
-    vatRate = rate;
-    go('#/', true);
-  }
 };
 
 root.addEventListener('submit', async (event) => {
@@ -168,12 +159,6 @@ root.addEventListener('click', async (event) => {
 });
 
 /* ---------- Typing ---------- */
-function showNet() {
-  const out = document.getElementById('net');
-  if (!out) return;
-  const f = out.closest('form'), typed = parseMoney(f.amount.value);
-  out.textContent = f.with_vat.checked && typed ? `לפני מע"מ: ${money(toNet(typed, vatRate), true)}` : '';
-}
 /* Adds the thousands commas while typing and keeps the cursor after the same digit. */
 function groupField(input) {
   const grouped = groupDigits(input.value);
@@ -185,7 +170,6 @@ function groupField(input) {
 }
 root.addEventListener('input', (event) => {
   if ('money' in event.target.dataset) groupField(event.target);
-  if (event.target.dataset.input === 'amount') showNet();
   if (event.target.dataset.input === 'search') {
     screen.home.query = event.target.value;
     document.getElementById('cards').innerHTML = view.cards(screen.home).text;
@@ -199,8 +183,5 @@ api.auth.onChange((next) => {
   if (next?.id === user?.id && screen !== null) return;   // token refresh, same person
   user = next;
   // Supabase must finish its own callback before new requests are made
-  setTimeout(async () => {
-    if (user) { try { vatRate = await api.settings.vatRate(); } catch (error) { console.error(error); } }
-    route();
-  });
+  setTimeout(route);
 });
