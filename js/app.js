@@ -1,9 +1,10 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js?v=20261225165412';
-import * as view from './views.js?v=20261225165412';
-import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225165412';
+import * as api from './api.js?v=20261225165612';
+import * as view from './views.js?v=20261225165612';
+import { groupDigits, parseMoney, withVat, money, today, summary } from './logic.js?v=20261225165612';
 
 const root = document.getElementById('app');
+let lastTab = 'money';                       // where the user came from, to return there
 let user = null, screen = null, turn = 0;
 
 const show = (markup) => { root.innerHTML = markup.text; };
@@ -40,13 +41,24 @@ async function load(page, id, sub, key) {
     if (!p) return { markup: view.failure('הפרויקט לא נמצא.') };
     if (sub === 'edit') return { p, markup: view.projectForm(p) };
     if (sub === 'entry' || sub === 't' || sub === 'a') return entryScreen(p, sub, key);
-    const tab = sub === 'additions' ? 'additions' : 'money';
-    const items = await api[tab === 'money' ? 'transactions' : 'additions'].list(p.id);
+    const tab = sub === 'additions' || sub === 'entries' ? sub : 'money';
+    const items = tab === 'entries' ? await allEntries(p.id) : await api[tab === 'money' ? 'transactions' : 'additions'].list(p.id);
+    lastTab = tab;
     return { p, items, markup: view.project({ p, tab, items }) };
   }
   const data = { list: await api.projects.list(), done: page === 'done', query: '' };
   return { home: data, markup: view.home(data) };
 }
+
+async function allEntries(projectId) {
+  const [money, extra] = await Promise.all([api.transactions.list(projectId), api.additions.list(projectId)]);
+  return [...money.map((t) => ({ ...t, date: t.occurred_on })), ...extra.map((a) => ({ ...a, kind: 'addition', date: today(new Date(a.created_at)) }))]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+}
+
+const tabHash = (p, tab) => `#/p/${p.id}${tab === 'money' ? '' : `/${tab}`}`;
+/* After saving or deleting, show the list that holds the entry. */
+const listHash = ({ p, kind, row }) => tabHash(p, row && lastTab !== 'money' ? lastTab : kind === 'addition' ? 'additions' : 'entries');
 
 async function entryScreen(p, sub, key) {
   let row = null, kind = sub === 'entry' && view.KINDS[key] ? key : 'expense';
@@ -56,7 +68,7 @@ async function entryScreen(p, sub, key) {
     kind = sub === 'a' ? 'addition' : row.kind;
   }
   const people = kind === 'payment' && !row ? await api.knownProfessionals() : [];
-  return { p, kind, row, markup: view.entryForm({ p, kind, row, people, date: today() }) };
+  return { p, kind, row, markup: view.entryForm({ p, kind, row, people, date: today(), back: tabHash(p, lastTab) }) };
 }
 
 /* ---------- Forms ---------- */
@@ -95,14 +107,14 @@ const submit = {
       need(net || !row?.approved_at, 'לתוספת מאושרת חייב להיות מחיר.');
       const data = { description: f.description.trim(), quantity, unit_price: net || null };
       await (row ? api.additions.update(row.id, data) : api.additions.create({ ...data, project_id: p.id }));
-      return go(`#/p/${p.id}/additions`, true);
+      return go(listHash(screen), true);
     }
     const party = (f.party ?? '').trim();
     need(kind === 'receipt' || party, `חסר: ${view.KINDS[kind].who}.`);
     need(f.occurred_on, 'צריך לבחור תאריך.');
     const data = { party, trade: (f.trade ?? '').trim(), note: f.note.trim(), amount: net, occurred_on: f.occurred_on };
     await (row ? api.transactions.update(row.id, data) : api.transactions.create({ ...data, kind, project_id: p.id }));
-    go(`#/p/${p.id}`, true);
+    go(listHash(screen), true);
   },
 };
 
@@ -124,7 +136,11 @@ const act = {
   retry: () => route(),
   pick: (b) => { const f = root.querySelector('form'); f.party.value = b.dataset.name; f.trade.value = b.dataset.trade; },
   approve: async (b) => { await api.additions.update(b.dataset.id, { approved_at: new Date().toISOString() }); await route(); },
-  unapprove: async () => { await api.additions.update(screen.row.id, { approved_at: null }); go(`#/p/${screen.p.id}/additions`, true); },
+  unapprove: async () => { await api.additions.update(screen.row.id, { approved_at: null }); go(listHash(screen), true); },
+  filter: (b) => {
+    for (const x of b.parentElement.children) x.setAttribute('aria-pressed', String(x === b));
+    document.getElementById('entries').innerHTML = view.entryRows(screen, b.dataset.kind).text;
+  },
   'toggle-done': async () => {
     const { p } = screen, s = summary(p), open = [];
     if (!p.completed_at) {
@@ -141,9 +157,9 @@ const act = {
   },
   'delete-entry': async () => {
     if (!confirm('למחוק את הרישום? אי אפשר לשחזר.')) return;
-    const { p, kind, row } = screen, isAddition = kind === 'addition';
-    await (isAddition ? api.additions : api.transactions).remove(row.id);
-    go(`#/p/${p.id}${isAddition ? '/additions' : ''}`, true);
+    const { kind, row } = screen;
+    await (kind === 'addition' ? api.additions : api.transactions).remove(row.id);
+    go(listHash(screen), true);
   },
   'sign-out': () => api.auth.signOut()
 };

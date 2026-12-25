@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225165412';
+import { summary, money, shortDate, groupDigits, VAT_RATE } from './logic.js?v=20261225165612';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -110,11 +110,12 @@ export function project({ p, tab, items }) {
       </div>
     </header>
     <nav class="tabs" aria-label="חלקי הפרויקט">
-      <a href="#/p/${p.id}" ${tab === 'money' && html`aria-current="page"`}>כסף</a>
+      <a href="#/p/${p.id}" ${tab === 'money' && html`aria-current="page"`}>סיכום</a>
+      <a href="#/p/${p.id}/entries" ${tab === 'entries' && html`aria-current="page"`}>רישומים</a>
       <a href="#/p/${p.id}/additions" ${tab === 'additions' && html`aria-current="page"`}>תוספות${p.open_additions > 0 && ` (${p.open_additions})`}</a>
     </nav>
-    <div class="body stack">${tab === 'money' ? moneyTab(p, s, items) : additionsTab(p, items)}</div>
-    <div class="foot"><a class="main" href="#/p/${p.id}/entry/${tab === 'money' ? 'expense' : 'addition'}">${tab === 'money' ? 'רישום חדש' : 'תוספת חדשה'}</a></div>`;
+    <div class="body stack">${tab === 'money' ? moneyTab(p, s, items) : tab === 'entries' ? entriesTab({ p, items }) : additionsTab(p, items)}</div>
+    <div class="foot"><a class="main" href="#/p/${p.id}/entry/${tab === 'additions' ? 'addition' : 'expense'}">${tab === 'additions' ? 'תוספת חדשה' : 'רישום חדש'}</a></div>`;
 }
 
 function moneyTab(p, s, items) {
@@ -130,14 +131,33 @@ function moneyTab(p, s, items) {
       ${line('מאזן נוכחי', money(s.balance))}
     </dl>
     ${byPro.size > 0 && html`<h2>שולם לבעלי מקצוע</h2><dl class="box">${[...byPro].map(([name, sum]) => line(name, money(sum)))}</dl>`}
-    <h2>תנועות</h2>
-    ${items.length === 0 && html`<p class="muted">עוד לא נרשמו תנועות.</p>`}
-    ${items.map((t) => html`
-      <a class="item" href="#/p/${p.id}/t/${t.id}">
-        <span><span>${t.party || (t.kind === 'receipt' ? 'תשלום מהלקוח' : '')}</span><small>${[KINDS[t.kind].label, t.trade, shortDate(t.occurred_on), t.note].filter(Boolean).join(' · ')}</small></span>
-        <b class="${t.kind === 'receipt' ? 'good' : ''}">${money(t.kind === 'receipt' ? t.amount : -t.amount, true)}</b>
-      </a>`)}
     <button class="line" data-do="toggle-done">${p.completed_at ? 'פתיחת הפרויקט מחדש' : 'סיום הפרויקט'}</button>`;
+}
+
+const FILTERS = { all: 'הכול', receipt: 'תקבולים', payment: 'תשלומים', expense: 'הוצאות', addition: 'תוספות' };
+
+/* Every entry of the project in one list, newest first. Each row opens for editing. */
+const entriesTab = (data) => html`
+  <div class="chips" role="group" aria-label="סינון רישומים">${Object.entries(FILTERS).map(([key, label]) =>
+    html`<button data-do="filter" data-kind="${key}" aria-pressed="${String(key === 'all')}">${label}</button>`)}</div>
+  <div class="stack" id="entries">${entryRows(data, 'all')}</div>`;
+
+export function entryRows({ p, items }, filter) {
+  const rows = items.filter((x) => filter === 'all' || x.kind === filter);
+  if (!rows.length) return html`<p class="muted">${items.length ? 'אין רישומים מהסוג הזה.' : 'עוד אין רישומים בפרויקט.'}</p>`;
+  const sum = rows.reduce((total, x) => total + +(x.amount ?? 0), 0);
+  return html`
+    <p class="row muted"><span>${rows.length === 1 ? 'רישום אחד' : `${rows.length} רישומים`}</span>${filter !== 'all' && html`<span>סה״כ ${money(sum, true)}</span>`}</p>
+    ${rows.map((x) => {
+      const isAddition = x.kind === 'addition';
+      const title = isAddition ? x.description : x.party || 'תשלום מהלקוח';
+      const status = isAddition && (x.approved_at ? 'מאושרת' : x.amount === null ? 'חסר מחיר' : 'ממתינה לאישור');
+      return html`
+      <a class="item" href="#/p/${p.id}/${isAddition ? 'a' : 't'}/${x.id}">
+        <span><span>${title}</span><small>${[KINDS[x.kind].label, status, x.trade, shortDate(x.date), x.note].filter(Boolean).join(' · ')}</small></span>
+        <span class="side"><b class="${x.kind === 'receipt' ? 'good' : ''}">${x.amount === null ? '—' : money(x.kind === 'receipt' || isAddition ? x.amount : -x.amount, true)}</b><span class="edit">עריכה</span></span>
+      </a>`;
+    })}`;
 }
 
 function additionsTab(p, items) {
@@ -152,10 +172,10 @@ function additionsTab(p, items) {
 }
 
 /* One form for the four kinds. `row` is set when editing an existing entry. */
-export function entryForm({ p, kind, row, people, date }) {
+export function entryForm({ p, kind, row, people, date, back }) {
   const isAddition = kind === 'addition';
   return html`
-    ${topBar(row ? 'עריכת רישום' : 'רישום חדש', p.name, `#/p/${p.id}${isAddition ? '/additions' : ''}`)}
+    ${topBar(row ? 'עריכת רישום' : 'רישום חדש', p.name, back)}
     <form data-form="entry" class="form" novalidate>
       ${row ? html`<p class="kind">${KINDS[kind].label}</p>` : html`<div class="kinds" role="group" aria-label="סוג הרישום">
         ${Object.entries(KINDS).map(([key, k]) => html`<a href="#/p/${p.id}/entry/${key}" data-replace ${key === kind && html`aria-current="true"`}>${k.label}</a>`)}</div>`}

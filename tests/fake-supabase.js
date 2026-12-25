@@ -14,7 +14,7 @@ class Q {
   then(res) {
     if (window.failNext && this.op !== 'select') { window.failNext = false; return res({ data: null, error: { message: 'offline' } }); }
     const hit = (r) => this.f.every(([c, v]) => r[c] === v); let d;
-    if (this.op === 'insert') { d = [amount(this.t, { id: 'id' + ++n, created_at: String(1000 + n), completed_at: null, approved_at: null, ...this.r })]; T[this.t].push(d[0]); }
+    if (this.op === 'insert') { d = [amount(this.t, { id: 'id' + ++n, created_at: new Date(Date.now() + n).toISOString(), completed_at: null, approved_at: null, ...this.r })]; T[this.t].push(d[0]); }
     else if (this.op === 'upsert') { T[this.t] = [this.r]; d = [this.r]; }
     else if (this.op === 'update') { T[this.t] = T[this.t].map((r) => hit(r) ? amount(this.t, { ...r, ...this.r }) : r); d = T[this.t].filter(hit); }
     else if (this.op === 'delete') { T[this.t] = T[this.t].filter((r) => !hit(r)); d = []; }
