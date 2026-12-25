@@ -1,7 +1,7 @@
 /* Screens, navigation and actions. */
-import * as api from './api.js';
-import * as view from './views.js';
-import { parseMoney, toNet, money, today, summary } from './logic.js';
+import * as api from './api.js?v=20261225165138';
+import * as view from './views.js?v=20261225165138';
+import { groupDigits, parseMoney, toNet, money, today, summary } from './logic.js?v=20261225165138';
 
 const root = document.getElementById('app');
 let user = null, vatRate = 18, screen = null, turn = 0;
@@ -174,7 +174,17 @@ function showNet() {
   const f = out.closest('form'), typed = parseMoney(f.amount.value);
   out.textContent = f.with_vat.checked && typed ? `לפני מע"מ: ${money(toNet(typed, vatRate), true)}` : '';
 }
+/* Adds the thousands commas while typing and keeps the cursor after the same digit. */
+function groupField(input) {
+  const grouped = groupDigits(input.value);
+  if (grouped === input.value) return;
+  let before = input.value.slice(0, input.selectionStart).replace(/[^\d.]/g, '').length, at = 0;
+  while (before > 0 && at < grouped.length) if (grouped[at++] !== ',') before--;
+  input.value = grouped;
+  input.setSelectionRange(at, at);
+}
 root.addEventListener('input', (event) => {
+  if ('money' in event.target.dataset) groupField(event.target);
   if (event.target.dataset.input === 'amount') showNet();
   if (event.target.dataset.input === 'search') {
     screen.home.query = event.target.value;

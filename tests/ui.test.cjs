@@ -22,6 +22,12 @@ const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 
   await page.locator('[name=amount]').fill('1180'); await see(/לפני מע"מ: .*1,000/); await tap('שמירה'); await see('חסר: ספק או חנות');
   await page.locator('[name=party]').fill('חנות קרמיקה'); await page.evaluate(() => { window.failNext = true; }); await tap('שמירה'); await see('השמירה נכשלה'); assert.equal(await page.locator('[name=party]').inputValue(), 'חנות קרמיקה'); await shot('2-entry');
   await tap('שמירה'); await see('חנות קרמיקה'); assert.match(await text(), /−1,000 ₪/);
+  await page.locator('.foot .main').click(); const amount = page.locator('[name=amount]'), val = () => amount.inputValue();
+  await amount.pressSequentially('1234567.50'); assert.equal(await val(), '1,234,567.50'); await see(/1,046,243\.64/);
+  await amount.fill(''); await amount.pressSequentially('1000'); assert.equal(await val(), '1,000');
+  await page.evaluate(() => document.querySelector('[name=amount]').setSelectionRange(1, 1)); await page.keyboard.type('5'); assert.equal(await val(), '15,000'); await page.keyboard.type('2'); assert.equal(await val(), '152,000');
+  await page.keyboard.press('Backspace'); assert.equal(await val(), '15,000'); await shot('7-commas'); await page.goBack(); await page.locator('.tabs').waitFor();
+  await link('עריכה'); assert.equal(await page.locator('[name=price]').inputValue(), '86,000'); await page.goBack(); await page.locator('.tabs').waitFor();
   await entry('תקבול מלקוח', '55000'); await entry('תשלום לבעל מקצוע', '31000', { party: 'חשמלאי', trade: 'חשמל' });
   await see('חריגה בתקציב התשלומים'); await see('נותר לקניות'); let t = await text(); assert.match(t, /31,000 ₪/); assert.match(t, /2,000 ₪/); assert.match(t, /4,000 ₪/); assert.match(t, /23,000 ₪/); await shot('3-money');
   await page.locator('.foot .main').click(); await link('תשלום לבעל מקצוע'); await tap('חשמלאי'); assert.equal(await page.locator('[name=trade]').inputValue(), 'חשמל'); await page.goBack(); await page.locator('.tabs').waitFor();

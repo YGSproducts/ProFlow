@@ -1,5 +1,5 @@
 /* Turns data into markup. Every value goes through html``, which escapes it. */
-import { summary, money, shortDate } from './logic.js';
+import { summary, money, shortDate, groupDigits } from './logic.js?v=20261225165138';
 
 class Safe { constructor(text) { this.text = text; } }
 const escape = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,9 +21,9 @@ const topBar = (title, sub, back) => html`
 
 const field = (label, name, value = '', attrs = html``) => html`
   <label class="field">${label}<input name="${name}" value="${value ?? ''}" ${attrs}></label>`;
-const MONEY = html`inputmode="decimal" autocomplete="off" placeholder="0"`;
+const MONEY = html`inputmode="decimal" autocomplete="off" placeholder="0" dir="ltr" data-money`;
 const alertLine = html`<p class="error" role="alert"></p>`;
-const plain = (n) => +n ? String(+n) : '';
+const plain = (n) => +n ? groupDigits(String(+n)) : '';
 const meter = (percent) => html`<span class="meter"><span style="width:${percent.toFixed(1)}%"></span></span>`;
 
 export const loading = () => html`<p class="center" role="status">טוען…</p>`;

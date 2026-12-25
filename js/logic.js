@@ -9,6 +9,14 @@ export function parseMoney(text) {
   return /^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(clean) ? Number(clean) : NaN;
 }
 
+/* What an amount field shows: 1234567.5 -> 1,234,567.5. Keeps a half-typed '12.' as it is. */
+export function groupDigits(text) {
+  const clean = String(text ?? '').replace(/[^\d.]/g, ''), dot = clean.indexOf('.');
+  const whole = (dot < 0 ? clean : clean.slice(0, dot)).replace(/^0+(?=\d)/, '');
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ',');
+  return dot < 0 ? grouped : `${grouped || '0'}.${clean.slice(dot + 1).replace(/\./g, '').slice(0, 2)}`;
+}
+
 export const toNet = (gross, vatRate) => round2(gross / (1 + vatRate / 100));
 
 /* A budget of 0 means "not set", so it is never reported as exceeded. */
